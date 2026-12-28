@@ -399,7 +399,8 @@ async function updateAccount() {
     const verification = await window.ZB.getVerification();
 
     if (verification) {
-        currentVerification = verification;
+        await window.ZB.initializeProfile();
+currentVerification = verification;
 
         accountName.textContent = verification.epic_name;
         accountStatus.textContent = '✓ Verification saved';
