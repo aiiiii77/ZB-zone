@@ -68,12 +68,22 @@ footer {
     text-align: center;
     color: #666;
 }
+#epicMessage {
+    font-size: 13px;
+    color: #aaa;
+    width: 100%;
+    margin: 0;
+}
+button:disabled {
+    cursor: default;
+}
 </style>
 </head>
 <body>
 
 <header>
     <div class="logo">ZB ZONE</div>
+
     <nav>
         <a href="#">Home</a>
         <a href="#matchmaking">Matchmaking</a>
@@ -81,12 +91,20 @@ footer {
         <a href="#">Match History</a>
         <a href="#">Discord</a>
     </nav>
+
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
-    <button>Sign In</button>
-    <button id="discordBtn" style="background:#5865F2;">
-        Connect Discord
-    </button>
-</div>
+        <button id="signInBtn">Sign In</button>
+
+        <button id="discordBtn" style="background:#5865F2;">
+            Connect Discord
+        </button>
+
+        <button id="epicBtn" style="background:#303036;">
+            Verify Epic Games
+        </button>
+
+        <p id="epicMessage" role="status"></p>
+    </div>
 </header>
 
 <main>
@@ -100,24 +118,28 @@ footer {
             <div class="card">
                 <h2>1V1</h2>
                 <p>Solo matchmaking</p>
+
                 <select aria-label="Solo game mode">
                     <option>Zero Build Realistic</option>
                     <option>Zero Build H8</option>
                     <option>Zero Build Rapid</option>
                     <option>Zero Build Piece Control</option>
                 </select>
+
                 <button>Find Match</button>
             </div>
 
             <div class="card">
                 <h2>2V2</h2>
                 <p>Duo matchmaking</p>
+
                 <select aria-label="Duo game mode">
                     <option>Zero Build Realistic</option>
                     <option>Zero Build H8</option>
                     <option>Zero Build Rapid</option>
                     <option>Zero Build Piece Control</option>
                 </select>
+
                 <button>Find Match</button>
             </div>
         </div>
@@ -133,6 +155,7 @@ footer {
 <footer>
     ZB ZONE — Competitive Zero Build
 </footer>
+
 <dialog id="authDialog" style="background:#151518;color:white;border:1px solid #333;border-radius:12px;padding:30px;width:340px;max-width:90vw;">
 
     <h2>Welcome to ZB ZONE</h2>
@@ -171,7 +194,10 @@ import './app.js';
 const dialog = document.getElementById('authDialog');
 const message = document.getElementById('authMessage');
 const form = document.getElementById('authForm');
-const signInButton = document.querySelector('header button');
+const signInButton = document.getElementById('signInBtn');
+const discordBtn = document.getElementById('discordBtn');
+const epicBtn = document.getElementById('epicBtn');
+const epicMessage = document.getElementById('epicMessage');
 
 signInButton.onclick = () => {
     message.textContent = '';
@@ -191,10 +217,21 @@ function credentials() {
 
 form.onsubmit = async (event) => {
     event.preventDefault();
+
     try {
         await window.ZB.signIn(...credentials());
-        message.textContent = 'Signed in successfully!';
+
         document.getElementById('password').value = '';
+
+        epicBtn.textContent = 'Verify Epic Games';
+        epicBtn.style.background = '#303036';
+        epicBtn.disabled = false;
+        epicMessage.textContent = '';
+
+        dialog.close();
+
+        await updateDiscordStatus();
+
     } catch (error) {
         message.textContent = error.message;
     }
@@ -205,13 +242,16 @@ document.getElementById('registerBtn').onclick = async () => {
 
     try {
         await window.ZB.signUp(...credentials());
-        message.textContent = 'Check your email to confirm your account.';
+
+        message.textContent =
+            'Check your email to confirm your account.';
+
         document.getElementById('password').value = '';
+
     } catch (error) {
         message.textContent = error.message;
     }
 };
-    const discordBtn = document.getElementById('discordBtn');
 
 discordBtn.onclick = async () => {
     try {
@@ -222,6 +262,10 @@ discordBtn.onclick = async () => {
 };
 
 async function updateDiscordStatus() {
+    discordBtn.textContent = 'Connect Discord';
+    discordBtn.style.background = '#5865F2';
+    discordBtn.disabled = false;
+
     try {
         const identity = await window.ZB.getDiscordIdentity();
 
@@ -230,12 +274,50 @@ async function updateDiscordStatus() {
             discordBtn.style.background = '#16a34a';
             discordBtn.disabled = true;
         }
+
     } catch {
         // User is not signed in.
     }
 }
 
+epicBtn.onclick = async () => {
+    epicBtn.disabled = true;
+    signInButton.disabled = true;
+    epicBtn.textContent = 'Verifying...';
+    epicBtn.style.background = '#303036';
+    epicMessage.textContent = '';
+
+    try {
+        const result = await window.ZB.verifyEpic();
+
+        if (result.verified) {
+            epicBtn.textContent = 'Epic Verified';
+            epicBtn.style.background = '#16a34a';
+
+            epicMessage.textContent =
+                'Epic Games: ' + result.epicName;
+
+        } else {
+            epicBtn.textContent = 'Verify Epic Games';
+            epicBtn.style.background = '#991b1b';
+
+            epicMessage.textContent =
+                result.message || 'Epic account not linked.';
+        }
+
+    } catch (error) {
+        epicBtn.textContent = 'Verify Epic Games';
+        epicBtn.style.background = '#991b1b';
+        epicMessage.textContent = error.message;
+
+    } finally {
+        epicBtn.disabled = false;
+        signInButton.disabled = false;
+    }
+};
+
 updateDiscordStatus();
+
 </script>
 </body>
 </html>
