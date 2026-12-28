@@ -363,6 +363,94 @@ dialog::backdrop {
     }
 }
 </style>
+    <style>
+body {
+    background: #080808;
+    color: #f5f5f5;
+    font-family: 'Inter', Arial, sans-serif;
+}
+
+header {
+    background: #0d0d0d;
+    border-bottom: 1px solid #252525;
+}
+
+.logo {
+    color: #ffffff;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 3px;
+}
+
+nav a {
+    color: #888888;
+    font-weight: 600;
+    transition: color 0.2s;
+}
+
+nav a:hover {
+    color: #ffffff;
+}
+
+main h1 {
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 900;
+    letter-spacing: -2px;
+}
+
+.subtitle {
+    color: #888888;
+}
+
+.card, .notice, dialog {
+    background-color: #111111;
+    border: 1px solid #292929;
+    border-radius: 12px;
+}
+
+button {
+    font-weight: 700;
+    border-radius: 7px;
+    transition: opacity 0.2s, background-color 0.2s;
+}
+
+button:not(.secondary):not(.red):not(.green):not(.danger):not(.success):not(.warning) {
+    background: #ffffff;
+    color: #111111;
+}
+
+button.secondary {
+    background: #252525;
+    color: #ffffff;
+}
+
+button:not(:disabled):hover {
+    opacity: 0.85;
+}
+
+button:disabled {
+    opacity: 0.45;
+}
+
+input, select, textarea {
+    background: #101010;
+    color: #ffffff;
+    border: 1px solid #303030;
+    border-radius: 7px;
+}
+
+button:focus-visible, a:focus-visible,
+input:focus-visible, select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid #bcbcbc;
+    outline-offset: 3px;
+}
+
+footer {
+    color: #777777;
+    border-top: 1px solid #202020;
+}
+</style>
 </head>
 
 <body>
