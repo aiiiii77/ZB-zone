@@ -336,6 +336,7 @@ export default {
                     '/api/admin/matches': 'GET',
                     '/api/admin/messages': 'GET',
                     '/api/admin/resolve': 'POST',
+                    '/api/admin/cancel': 'POST',
                     '/api/admin/send-message': 'POST',
                     '/api/admin/staff': 'GET',
                     '/api/admin/find-player': 'GET',
@@ -454,7 +455,56 @@ export default {
                 }
 
                 // SEND STAFF MESSAGE
+if (path === '/api/admin/cancel') {
 
+    if (
+        !validMatchId(body.matchId) ||
+        typeof body.reason !== 'string' ||
+        body.reason.trim().length === 0 ||
+        body.reason.trim().length > 500
+    ) {
+        return json({
+            error: 'Invalid cancellation details'
+        }, 400);
+    }
+
+    const result = await rpc(
+        'admin_cancel_match',
+        {
+            p_admin_id: user.id,
+            p_match_id: body.matchId,
+            p_reason: body.reason.trim()
+        },
+        env
+    );
+
+    if (!result.ok) {
+
+        const message = result.data?.message;
+
+        if (message === 'Admin access required') {
+            return json({ error: message }, 403);
+        }
+
+        const allowed = [
+            'Match not found',
+            'Match cannot be cancelled',
+            'You cannot cancel your own match',
+            'A valid reason is required'
+        ];
+
+        return json({
+            error: allowed.includes(message)
+                ? message
+                : 'Could not cancel match'
+        }, allowed.includes(message) ? 409 : 502);
+    }
+
+    return json({
+        success: true,
+        status: result.data
+    });
+}
                 if (path === '/api/admin/send-message') {
 
                     if (
