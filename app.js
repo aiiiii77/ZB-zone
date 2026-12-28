@@ -5,8 +5,6 @@ const db = createClient(
     'sb_publishable_eQTEQhxb0bukPDzERIsqJg_LisOwHN7'
 );
 
-// ACCOUNT SYSTEM
-
 async function signUp(email, password) {
     const { error } = await db.auth.signUp({
         email,
@@ -42,20 +40,12 @@ async function getSession() {
     return data.session;
 }
 
-// PLAYER PROFILE
-
 async function getProfile() {
-    const {
-        data: { user },
-        error
-    } = await db.auth.getUser();
+    const { data: { user }, error } = await db.auth.getUser();
 
     if (error || !user) return null;
 
-    const {
-        data,
-        error: profileError
-    } = await db
+    const { data, error: profileError } = await db
         .from('profiles')
         .select('*')
         .eq('id', user.id)
@@ -67,20 +57,14 @@ async function getProfile() {
 }
 
 async function initializeProfile() {
-    const { error } = await db.rpc(
-        'initialize_my_profile'
-    );
+    const { error } = await db.rpc('initialize_my_profile');
 
     if (error) throw error;
 }
 
-// DISCORD CONNECTION
-
 async function connectDiscord() {
-    const {
-        data: { user },
-        error: userError
-    } = await db.auth.getUser();
+    const { data: { user }, error: userError } =
+        await db.auth.getUser();
 
     if (userError || !user) {
         throw new Error('You must sign in first.');
@@ -97,8 +81,7 @@ async function connectDiscord() {
 }
 
 async function getDiscordIdentity() {
-    const { data, error } =
-        await db.auth.getUserIdentities();
+    const { data, error } = await db.auth.getUserIdentities();
 
     if (error) throw error;
 
@@ -106,8 +89,6 @@ async function getDiscordIdentity() {
         identity => identity.provider === 'discord'
     ) || null;
 }
-
-// EPIC GAMES VERIFICATION
 
 async function verifyEpic() {
     const session = await getSession();
@@ -139,84 +120,63 @@ async function verifyEpic() {
 }
 
 async function getVerification() {
-    const { data, error } = await db.rpc(
-        'get_my_verification'
-    );
+    const { data, error } = await db.rpc('get_my_verification');
 
     if (error) throw error;
 
     return data?.[0] || null;
 }
 
-// MATCHMAKING API
-
-async function matchRequest(
-    path,
-    method = 'GET',
-    body
-) {
+async function matchRequest(path, method = 'GET', body) {
     const session = await getSession();
 
     if (!session) {
         throw new Error('You must sign in first.');
     }
 
-    const response = await fetch(
-        '/api/matches/' + path,
-        {
-            method,
-            headers: {
-                Authorization: `Bearer ${session.access_token}`,
-                'Content-Type': 'application/json'
-            },
-            body: body === undefined
-                ? undefined
-                : JSON.stringify(body),
-            cache: 'no-store'
-        }
-    );
+    const response = await fetch('/api/matches/' + path, {
+        method,
+        headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json'
+        },
+        body: body === undefined
+            ? undefined
+            : JSON.stringify(body),
+        cache: 'no-store'
+    });
 
-    const result = await response.json().catch(
-        () => null
-    );
+    const result = await response.json().catch(() => null);
 
     if (!response.ok || !result) {
         throw new Error(
-            result?.error ||
-            'Matchmaking request failed'
+            result?.error || 'Matchmaking request failed'
         );
     }
 
     return result;
 }
 
+
 // CREATE MATCH
 
-async function createMatch(
-    format,
-    gameMode,
-    title = ''
-) {
-    return await matchRequest(
-        'create',
-        'POST',
-        {
-            format,
-            gameMode,
-            title
-        }
-    );
+async function createMatch(format, gameMode, title = '') {
+    return await matchRequest('create', 'POST', {
+        format,
+        gameMode,
+        title
+    });
 }
+
 
 // CANCEL PUBLISHED MATCH
 
 async function cancelMatch(matchId) {
-    return await matchRequest(
-        'cancel',
-        'POST',
-        { matchId }
-    );
+    return await matchRequest('cancel', 'POST', {
+        matchId
+    });
 }
+
 
 // LIST AVAILABLE MATCHES
 
@@ -226,37 +186,35 @@ async function listMatches() {
     return result.matches || [];
 }
 
+
 // JOIN MATCH
 
 async function joinMatch(matchId) {
-    return await matchRequest(
-        'join',
-        'POST',
-        { matchId }
-    );
+    return await matchRequest('join', 'POST', {
+        matchId
+    });
 }
+
 
 // READY
 
 async function readyMatch(matchId) {
-    return await matchRequest(
-        'ready',
-        'POST',
-        { matchId }
-    );
+    return await matchRequest('ready', 'POST', {
+        matchId
+    });
 }
+
 
 // CANCEL PENDING MATCH
 
 async function cancelPendingMatch(matchId) {
-    return await matchRequest(
-        'cancel-pending',
-        'POST',
-        { matchId }
-    );
+    return await matchRequest('cancel-pending', 'POST', {
+        matchId
+    });
 }
 
-// GET CURRENT MATCH
+
+// CURRENT MATCH
 
 async function getCurrentMatch() {
     const result = await matchRequest('current');
@@ -264,7 +222,60 @@ async function getCurrentMatch() {
     return result.match || null;
 }
 
-// EXPORT FUNCTIONS
+
+// REPORT WIN OR LOSS
+
+async function reportResult(matchId, result) {
+    return await matchRequest('report-result', 'POST', {
+        matchId,
+        result
+    });
+}
+
+
+// REQUEST, ACCEPT OR DECLINE CANCELLATION
+
+async function voteCancellation(matchId, accepted) {
+    return await matchRequest('vote-cancellation', 'POST', {
+        matchId,
+        accepted
+    });
+}
+
+
+// SEND CHAT MESSAGE
+
+async function sendMatchMessage(matchId, message) {
+    return await matchRequest('send-message', 'POST', {
+        matchId,
+        message
+    });
+}
+
+
+// GET CHAT MESSAGES
+
+async function getMatchMessages(matchId) {
+    const result = await matchRequest(
+        'messages?matchId=' + encodeURIComponent(matchId)
+    );
+
+    return result.messages || [];
+}
+
+
+// GET ACTIVE MATCH STATE
+
+async function getActiveMatchState(matchId) {
+    const result = await matchRequest(
+        'active-state?matchId=' + encodeURIComponent(matchId)
+    );
+
+    return result.state || null;
+}
+
+
+// EXPORT ALL FUNCTIONS
 
 window.ZB = {
     signUp,
@@ -283,5 +294,10 @@ window.ZB = {
     joinMatch,
     readyMatch,
     cancelPendingMatch,
-    getCurrentMatch
+    getCurrentMatch,
+    reportResult,
+    voteCancellation,
+    sendMatchMessage,
+    getMatchMessages,
+    getActiveMatchState
 };
