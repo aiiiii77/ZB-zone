@@ -1120,8 +1120,42 @@ function renderActiveState() {
         hasResult ||
         requested;
 
-    el('requestCancelBtn').hidden =
+  el('requestCancelBtn').hidden =
         requested || hasResult;
+
+    let withdrawBtn = el('withdrawCancelBtn');
+
+    if (!withdrawBtn) {
+        withdrawBtn = node('button', 'WITHDRAW CANCELLATION', 'secondary full');
+        withdrawBtn.id = 'withdrawCancelBtn';
+        withdrawBtn.type = 'button';
+
+        withdrawBtn.onclick = () => {
+            if (
+                busy ||
+                !currentLoaded ||
+                currentMatch?.status !== 'active' ||
+                activeState?.status !== 'active' ||
+                activeState?.match_id !== currentMatch.id ||
+                !activeState.my_cancellation ||
+                activeState.my_result ||
+                activeState.opponent_reported
+            ) return;
+
+            const id = currentMatch.id;
+
+            runAction(
+                () => ZB.voteCancellation(id, false),
+                'currentMessage',
+                'Cancellation withdrawn. The match continues.'
+            );
+        };
+
+        el('requestCancelBtn').after(withdrawBtn);
+    }
+
+    withdrawBtn.hidden = !state?.my_cancellation || hasResult;
+    withdrawBtn.disabled = busy || withdrawBtn.hidden;
 
     el('cancellationNotice').hidden =
         !state || (!requested && !hasResult);
