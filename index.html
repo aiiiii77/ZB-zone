@@ -3574,6 +3574,392 @@ updateAccount = async function () {
 
     await previousHistoryUpdateAccount();
 };
+    // OWNER BAN MANAGEMENT
+
+const manageBansBtn = node('button', 'MANAGE BANS', 'secondary');
+
+manageBansBtn.type = 'button';
+manageBansBtn.hidden = staffRole !== 'owner';
+
+el('staffClose').before(manageBansBtn);
+
+const manageBansDialog = document.createElement('dialog');
+
+manageBansDialog.style.cssText =
+    'width:min(650px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box';
+
+manageBansDialog.innerHTML = `
+    <div class="section-heading" style="margin-top:0">
+        <h2>MANAGE BANS</h2>
+
+        <button id="manageBansClose" class="secondary">
+            Close
+        </button>
+    </div>
+
+    <h3>Ban a player</h3>
+
+    <form id="banSearchForm">
+
+        <input id="banSearchName"
+            placeholder="Exact Epic Games username"
+            aria-label="Epic Games username"
+            maxlength="100" required>
+
+        <button id="banSearchBtn" type="submit" class="full">
+            SEARCH PLAYER
+        </button>
+
+    </form>
+
+    <div id="banSearchResult" style="margin-top:15px"></div>
+
+    <h3>Active bans</h3>
+
+    <div id="activeBanList"></div>
+
+    <p id="banPanelStatus" role="status"></p>
+`;
+
+document.body.append(manageBansDialog);
+
+let banListVersion = 0;
+let banSearchVersion = 0;
+let banPanelBusy = false;
+
+function clearBanPanel() {
+
+    banListVersion++;
+    banSearchVersion++;
+
+    el('activeBanList').replaceChildren();
+    el('banSearchResult').replaceChildren();
+    el('banSearchName').value = '';
+    el('banPanelStatus').textContent = '';
+}
+
+const oldBanRemoveAdminAccess = removeAdminAccess;
+
+removeAdminAccess = function () {
+
+    oldBanRemoveAdminAccess();
+
+    manageBansBtn.hidden = true;
+
+    if (manageBansDialog.open) manageBansDialog.close();
+
+    clearBanPanel();
+};
+
+const oldBanCheckStaffRole = checkStaffRole;
+
+checkStaffRole = async function () {
+
+    const allowed = await oldBanCheckStaffRole();
+
+    manageBansBtn.hidden = staffRole !== 'owner';
+
+    if (staffRole !== 'owner' && manageBansDialog.open) {
+
+        manageBansDialog.close();
+
+        clearBanPanel();
+    }
+
+    return allowed;
+};
+
+function banPanelError(error) {
+
+    if (
+        [
+            'Owner access required',
+            'Admin access required',
+            'Sign in required'
+        ].includes(error.message) ||
+        error.message.startsWith('Account banned:')
+    ) {
+
+        manageBansDialog.close();
+
+        clearBanPanel();
+
+        checkStaffRole();
+
+        el('staffStatus').textContent = error.message;
+
+        return;
+    }
+
+    el('banPanelStatus').textContent = error.message;
+}
+
+async function loadActiveBans() {
+
+    if (staffRole !== 'owner' || !manageBansDialog.open) return;
+
+    const version = ++banListVersion;
+    const list = el('activeBanList');
+
+    list.replaceChildren(
+        node('p', 'Loading bans...', 'matchmeta')
+    );
+
+    try {
+
+        const bans = await ZB.ownerListBans();
+
+        if (
+            version !== banListVersion ||
+            staffRole !== 'owner' ||
+            !manageBansDialog.open
+        ) return;
+
+        list.replaceChildren();
+
+        if (!bans.length) {
+
+            list.append(
+                node('p', 'No active bans.', 'matchmeta')
+            );
+        }
+
+        for (const ban of bans) {
+
+            const row = node('div', '', 'notice');
+
+            row.append(
+                node('strong', ban.epic_name),
+                node('p', 'PERMANENT BAN', 'matchmeta'),
+                node('p', 'Reason: ' + ban.reason),
+                node(
+                    'p',
+                    new Date(ban.created_at).toLocaleString('en-GB'),
+                    'matchmeta'
+                )
+            );
+
+            const button = node(
+                'button',
+                'UNBAN PLAYER',
+                'green full'
+            );
+
+            button.onclick = () =>
+                updatePlayerBan(ban, false);
+
+            row.append(button);
+
+            list.append(row);
+        }
+
+    } catch (error) {
+
+        if (
+            version === banListVersion &&
+            manageBansDialog.open
+        ) {
+            banPanelError(error);
+        }
+    }
+}
+
+el('banSearchForm').onsubmit = async event => {
+
+    event.preventDefault();
+
+    if (banPanelBusy || staffRole !== 'owner') return;
+
+    const name = el('banSearchName').value.trim();
+
+    if (!name) return;
+
+    const version = ++banSearchVersion;
+
+    el('banSearchResult').replaceChildren();
+
+    el('banPanelStatus').textContent = 'Searching...';
+
+    try {
+
+        const players = await ZB.ownerFindPlayer(name);
+
+        if (
+            version !== banSearchVersion ||
+            !manageBansDialog.open ||
+            staffRole !== 'owner'
+        ) return;
+
+        if (players.length !== 1) {
+
+            el('banPanelStatus').textContent = players.length
+                ? 'Multiple accounts match this name. Verify the correct account first.'
+                : 'No verified player found.';
+
+            return;
+        }
+
+        const player = players[0];
+
+        const card = node('div', '', 'notice');
+
+        card.append(
+            node('strong', player.epic_name)
+        );
+
+        if (player.role) {
+
+            card.append(
+                node(
+                    'p',
+                    'Remove staff permissions before banning this player.',
+                    'matchmeta'
+                )
+            );
+
+        } else {
+
+            const button = node(
+                'button',
+                'BAN PLAYER',
+                'red full'
+            );
+
+            button.onclick = () =>
+                updatePlayerBan(player, true);
+
+            card.append(button);
+        }
+
+        el('banSearchResult').append(card);
+
+        el('banPanelStatus').textContent = '';
+
+    } catch (error) {
+
+        if (
+            version === banSearchVersion &&
+            manageBansDialog.open
+        ) {
+            banPanelError(error);
+        }
+    }
+};
+
+async function updatePlayerBan(player, enabled) {
+
+    if (
+        banPanelBusy ||
+        staffRole !== 'owner' ||
+        !manageBansDialog.open
+    ) return;
+
+    const reason = prompt(
+        (enabled ? 'Ban reason for ' : 'Unban reason for ') +
+        player.epic_name +
+        ' (maximum 500 characters):'
+    );
+
+    if (reason === null) return;
+
+    const text = reason.trim();
+
+    if (!text || text.length > 500) {
+
+        el('banPanelStatus').textContent =
+            'Enter a valid reason.';
+
+        return;
+    }
+
+    if (!confirm(
+        (enabled ? 'Permanently ban ' : 'Unban ') +
+        player.epic_name + '?'
+    )) return;
+
+    banPanelBusy = true;
+    banSearchVersion++;
+
+    const version = adminSessionVersion;
+
+    el('banSearchBtn').disabled = true;
+
+    el('banPanelStatus').textContent = 'Saving...';
+
+    try {
+
+        const result = enabled
+            ? await ZB.ownerBanPlayer(player.user_id, text)
+            : await ZB.ownerUnbanPlayer(player.id, text);
+
+        if (
+            version !== adminSessionVersion ||
+            staffRole !== 'owner' ||
+            !manageBansDialog.open
+        ) return;
+
+        el('banSearchResult').replaceChildren();
+        el('banSearchName').value = '';
+
+        await loadActiveBans();
+
+        if (
+            manageBansDialog.open &&
+            staffRole === 'owner'
+        ) {
+
+            el('banPanelStatus').textContent =
+                result === 'already_banned'
+                    ? 'This player is already banned.'
+                    : enabled
+                        ? 'Player banned successfully.'
+                        : 'Player unbanned successfully.';
+        }
+
+    } catch (error) {
+
+        if (
+            version === adminSessionVersion &&
+            manageBansDialog.open
+        ) {
+            banPanelError(error);
+        }
+
+    } finally {
+
+        banPanelBusy = false;
+
+        el('banSearchBtn').disabled = false;
+    }
+}
+
+manageBansBtn.onclick = async () => {
+
+    await checkStaffRole();
+
+    if (
+        staffRole !== 'owner' ||
+        manageBansDialog.open
+    ) return;
+
+    clearBanPanel();
+
+    manageBansDialog.showModal();
+
+    loadActiveBans();
+};
+
+el('manageBansClose').onclick = () => {
+    manageBansDialog.close();
+};
+
+manageBansDialog.addEventListener('close', () => {
+
+    if (!manageBansDialog.open) {
+
+        clearBanPanel();
+    }
+});
 </script>
 
 </body>
