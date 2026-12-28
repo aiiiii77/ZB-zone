@@ -3981,6 +3981,28 @@ manageBansDialog.addEventListener('close', () => {
         }
     };
 }
+    {
+    const loginForm = document.getElementById('authForm');
+
+    loginForm.querySelectorAll(
+        'input, button[type="submit"], #registerBtn'
+    ).forEach(element => {
+        element.style.display = 'none';
+        element.disabled = true;
+    });
+
+    const discordButton = Array.from(
+        loginForm.querySelectorAll('button')
+    ).find(button =>
+        button.textContent.trim() === 'Sign in with Discord'
+    );
+
+    const cancelButton = document.getElementById('closeBtn');
+
+    if (discordButton && cancelButton) {
+        loginForm.insertBefore(discordButton, cancelButton);
+    }
+}
 </script>
 
 </body>
