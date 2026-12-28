@@ -301,3 +301,78 @@ window.ZB = {
     getMatchMessages,
     getActiveMatchState
 };
+async function adminRequest(path, method = 'GET', body) {
+    const session = await getSession();
+
+    if (!session) {
+        throw new Error('You must sign in first.');
+    }
+
+    const response = await fetch('/api/admin/' + path, {
+        method,
+        headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json'
+        },
+        body: body === undefined
+            ? undefined
+            : JSON.stringify(body),
+        cache: 'no-store'
+    });
+
+    const result = await response.json().catch(() => null);
+
+    if (!response.ok || !result) {
+        throw new Error(
+            result?.error || 'Admin request failed'
+        );
+    }
+
+    return result;
+}
+
+async function getStaffRole() {
+    const result = await adminRequest('role');
+
+    return result.role || null;
+}
+
+async function requestReview(matchId) {
+    return await matchRequest('request-review', 'POST', {
+        matchId
+    });
+}
+
+async function adminListMatches(filter = 'review', offset = 0) {
+    const result = await adminRequest(
+        'matches?filter=' + encodeURIComponent(filter) +
+        '&offset=' + encodeURIComponent(offset)
+    );
+
+    return result.matches || [];
+}
+
+async function adminGetMatchMessages(matchId, offset = 0) {
+    const result = await adminRequest(
+        'messages?matchId=' + encodeURIComponent(matchId) +
+        '&offset=' + encodeURIComponent(offset)
+    );
+
+    return result.messages || [];
+}
+
+async function adminResolveMatch(matchId, winningTeam, reason) {
+    return await adminRequest('resolve', 'POST', {
+        matchId,
+        winningTeam,
+        reason
+    });
+}
+
+Object.assign(window.ZB, {
+    getStaffRole,
+    requestReview,
+    adminListMatches,
+    adminGetMatchMessages,
+    adminResolveMatch
+});
