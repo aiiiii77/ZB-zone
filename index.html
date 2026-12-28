@@ -128,6 +128,84 @@ footer {
 <footer>
     ZB ZONE — Competitive Zero Build
 </footer>
+<dialog id="authDialog" style="background:#151518;color:white;border:1px solid #333;border-radius:12px;padding:30px;width:340px;max-width:90vw;">
 
+    <h2>Welcome to ZB ZONE</h2>
+
+    <form id="authForm">
+        <input id="email" type="email"
+            placeholder="Email" required
+            style="width:100%;padding:12px;margin-bottom:12px;">
+
+        <input id="password" type="password"
+            placeholder="Password" required minlength="8"
+            style="width:100%;padding:12px;margin-bottom:12px;">
+
+        <button type="submit" style="width:100%;">
+            Sign In
+        </button>
+
+        <button type="button" id="registerBtn"
+            style="width:100%;margin-top:10px;">
+            Create Account
+        </button>
+
+        <button type="button" id="closeBtn"
+            style="width:100%;margin-top:10px;background:#333;">
+            Cancel
+        </button>
+    </form>
+
+    <p id="authMessage" role="status"></p>
+
+</dialog>
+
+<script type="module">
+import './app.js';
+
+const dialog = document.getElementById('authDialog');
+const message = document.getElementById('authMessage');
+const form = document.getElementById('authForm');
+const signInButton = document.querySelector('header button');
+
+signInButton.onclick = () => {
+    message.textContent = '';
+    dialog.showModal();
+};
+
+document.getElementById('closeBtn').onclick = () => {
+    dialog.close();
+};
+
+function credentials() {
+    return [
+        document.getElementById('email').value.trim(),
+        document.getElementById('password').value
+    ];
+}
+
+form.onsubmit = async (event) => {
+    event.preventDefault();
+    try {
+        await window.ZB.signIn(...credentials());
+        message.textContent = 'Signed in successfully!';
+        document.getElementById('password').value = '';
+    } catch (error) {
+        message.textContent = error.message;
+    }
+};
+
+document.getElementById('registerBtn').onclick = async () => {
+    if (!form.reportValidity()) return;
+
+    try {
+        await window.ZB.signUp(...credentials());
+        message.textContent = 'Check your email to confirm your account.';
+        document.getElementById('password').value = '';
+    } catch (error) {
+        message.textContent = error.message;
+    }
+};
+</script>
 </body>
 </html>
