@@ -198,12 +198,16 @@ export default {
         const url = new URL(request.url);
         const path = url.pathname;
 
+        // API STATUS
+
         if (path === '/api/status') {
             return json({
                 status: 'online',
                 service: 'ZB ZONE API'
             });
         }
+
+        // EPIC VERIFICATION
 
         if (path === '/api/verify-epic') {
             if (request.method !== 'POST') {
@@ -311,11 +315,16 @@ export default {
                 }, 500);
             }
         }
- if (path === '/api/matches/report-result') {
+
+        // PLAYERS CANNOT DECLARE RESULTS
+
+        if (path === '/api/matches/report-result') {
             return json({
                 error: 'Only administrators can resolve matches'
             }, 403);
         }
+
+        // ADMIN AND REVIEW API
 
         if (
             path.startsWith('/api/admin/') ||
@@ -328,6 +337,9 @@ export default {
                     '/api/admin/messages': 'GET',
                     '/api/admin/resolve': 'POST',
                     '/api/admin/send-message': 'POST',
+                    '/api/admin/staff': 'GET',
+                    '/api/admin/find-player': 'GET',
+                    '/api/admin/set-admin': 'POST',
                     '/api/matches/request-review': 'POST'
                 };
 
@@ -348,7 +360,9 @@ export default {
                 }
 
                 if (!env.SUPABASE_SECRET_KEY) {
-                    return json({ error: 'Server configuration missing' }, 503);
+                    return json({
+                        error: 'Server configuration missing'
+                    }, 503);
                 }
 
                 const body = method === 'POST'
@@ -362,6 +376,8 @@ export default {
                 )) {
                     return json({ error: 'Invalid request' }, 400);
                 }
+
+                // REQUEST REVIEW
 
                 if (path === '/api/matches/request-review') {
                     if (!validMatchId(body.matchId)) {
@@ -385,6 +401,8 @@ export default {
                     });
                 }
 
+                // STAFF PERMISSIONS
+
                 const staff = await rpc(
                     'get_my_staff_role',
                     { p_user_id: user.id },
@@ -392,7 +410,9 @@ export default {
                 );
 
                 if (!staff.ok) {
-                    return json({ error: 'Could not check permissions' }, 502);
+                    return json({
+                        error: 'Could not check permissions'
+                    }, 502);
                 }
 
                 const role = ['owner', 'admin'].includes(staff.data)
@@ -409,6 +429,7 @@ export default {
 
                 function adminError(result) {
                     const message = result.data?.message;
+
                     const allowed = [
                         'Match not found',
                         'Chat unavailable',
@@ -431,56 +452,159 @@ export default {
                         ? json({ error: message }, 409)
                         : json({ error: 'Admin request failed' }, 502);
                 }
-if (path === '/api/admin/send-message') {
 
-    if (
-        !validMatchId(body.matchId) ||
-        typeof body.message !== 'string' ||
-        body.message.trim().length === 0 ||
-        body.message.trim().length > 500
-    ) {
-        return json({
-            error: 'Invalid message'
-        }, 400);
-    }
+                // SEND STAFF MESSAGE
 
-    const result = await rpc(
-        'admin_send_match_message',
-        {
-            p_admin_id: user.id,
-            p_match_id: body.matchId,
-            p_message: body.message.trim()
-        },
-        env
-    );
+                if (path === '/api/admin/send-message') {
 
-    if (!result.ok) {
-        if (result.data?.message === 'Admin access required') {
-            return json({
-                error: 'Admin access required'
-            }, 403);
-        }
+                    if (
+                        !validMatchId(body.matchId) ||
+                        typeof body.message !== 'string' ||
+                        body.message.trim().length === 0 ||
+                        body.message.trim().length > 500
+                    ) {
+                        return json({
+                            error: 'Invalid message'
+                        }, 400);
+                    }
 
-        return matchError(result);
-    }
+                    const result = await rpc(
+                        'admin_send_match_message',
+                        {
+                            p_admin_id: user.id,
+                            p_match_id: body.matchId,
+                            p_message: body.message.trim()
+                        },
+                        env
+                    );
 
-    return json({
-        success: true,
-        messageId: result.data
-    }, 201);
-}
+                    if (!result.ok) {
+                        if (result.data?.message === 'Admin access required') {
+                            return json({
+                                error: 'Admin access required'
+                            }, 403);
+                        }
+
+                        return matchError(result);
+                    }
+
+                    return json({
+                        success: true,
+                        messageId: result.data
+                    }, 201);
+                }
+
+                // OWNER STAFF MANAGEMENT
+
+                if ([
+                    '/api/admin/staff',
+                    '/api/admin/find-player',
+                    '/api/admin/set-admin'
+                ].includes(path)) {
+
+                    if (role !== 'owner') {
+                        return json({
+                            error: 'Owner access required'
+                        }, 403);
+                    }
+
+                    let result;
+
+                    if (path === '/api/admin/staff') {
+
+                        result = await rpc(
+                            'owner_list_staff',
+                            { p_owner_id: user.id },
+                            env
+                        );
+
+                    } else if (path === '/api/admin/find-player') {
+
+                        const name = url.searchParams.get('name')?.trim();
+
+                        if (!name || name.length > 100) {
+                            return json({
+                                error: 'Invalid player name'
+                            }, 400);
+                        }
+
+                        result = await rpc(
+                            'owner_search_player',
+                            {
+                                p_owner_id: user.id,
+                                p_epic_name: name
+                            },
+                            env
+                        );
+
+                    } else {
+
+                        if (
+                            !validMatchId(body.userId) ||
+                            typeof body.enabled !== 'boolean'
+                        ) {
+                            return json({
+                                error: 'Invalid staff change'
+                            }, 400);
+                        }
+
+                        result = await rpc(
+                            'owner_set_admin',
+                            {
+                                p_owner_id: user.id,
+                                p_target_id: body.userId,
+                                p_enabled: body.enabled
+                            },
+                            env
+                        );
+                    }
+
+                    if (!result.ok) {
+
+                        const message = result.data?.message;
+
+                        if (message === 'Owner access required') {
+                            return json({ error: message }, 403);
+                        }
+
+                        const allowed = [
+                            'Invalid player name',
+                            'Invalid staff change',
+                            'Cannot modify owner',
+                            'Verified player required'
+                        ];
+
+                        return json({
+                            error: allowed.includes(message)
+                                ? message
+                                : 'Could not manage staff'
+                        }, allowed.includes(message) ? 409 : 502);
+                    }
+
+                    return json({
+                        success: true,
+                        data: result.data
+                    });
+                }
+
+                // ADMIN MATCHES AND CHAT
+
                 if (method === 'GET') {
                     const offset = Number(
                         url.searchParams.get('offset') ?? '0'
                     );
 
-                    if (!Number.isInteger(offset) ||
-                        offset < 0 || offset > 10000) {
+                    if (
+                        !Number.isInteger(offset) ||
+                        offset < 0 ||
+                        offset > 10000
+                    ) {
                         return json({ error: 'Invalid offset' }, 400);
                     }
 
                     if (path === '/api/admin/matches') {
-                        const filter = url.searchParams.get('filter') ?? 'review';
+                        const filter =
+                            url.searchParams.get('filter') ?? 'review';
 
                         const result = await rpc(
                             'admin_list_matches',
@@ -494,7 +618,9 @@ if (path === '/api/admin/send-message') {
 
                         if (!result.ok) return adminError(result);
 
-                        return json({ matches: result.data });
+                        return json({
+                            matches: result.data
+                        });
                     }
 
                     const matchId = url.searchParams.get('matchId');
@@ -504,7 +630,7 @@ if (path === '/api/admin/send-message') {
                     }
 
                     const result = await rpc(
-                       'admin_list_match_messages_v2' ,
+                        'admin_list_match_messages_v2',
                         {
                             p_admin_id: user.id,
                             p_match_id: matchId,
@@ -515,8 +641,12 @@ if (path === '/api/admin/send-message') {
 
                     if (!result.ok) return adminError(result);
 
-                    return json({ messages: result.data });
+                    return json({
+                        messages: result.data
+                    });
                 }
+
+                // ADMIN RESOLVE MATCH
 
                 if (
                     !validMatchId(body.matchId) ||
@@ -525,7 +655,9 @@ if (path === '/api/admin/send-message') {
                     body.reason.trim().length === 0 ||
                     body.reason.trim().length > 500
                 ) {
-                    return json({ error: 'Invalid resolution' }, 400);
+                    return json({
+                        error: 'Invalid resolution'
+                    }, 400);
                 }
 
                 const result = await rpc(
@@ -547,9 +679,14 @@ if (path === '/api/admin/send-message') {
                 });
 
             } catch {
-                return json({ error: 'Admin request failed' }, 500);
+                return json({
+                    error: 'Admin request failed'
+                }, 500);
             }
         }
+
+        // MATCHMAKING API
+
         if (path.startsWith('/api/matches/')) {
             try {
                 const action = path.slice('/api/matches/'.length);
@@ -605,6 +742,8 @@ if (path === '/api/admin/send-message') {
                     }, 503);
                 }
 
+                // LIST MATCHES
+
                 if (action === 'list') {
                     const result = await rpc(
                         'list_open_matches',
@@ -619,6 +758,8 @@ if (path === '/api/admin/send-message') {
                     });
                 }
 
+                // CURRENT MATCH
+
                 if (action === 'current') {
                     const result = await rpc(
                         'get_my_current_match',
@@ -632,6 +773,8 @@ if (path === '/api/admin/send-message') {
                         match: result.data
                     });
                 }
+
+                // MESSAGES AND ACTIVE STATE
 
                 if (
                     action === 'messages' ||
@@ -676,6 +819,8 @@ if (path === '/api/admin/send-message') {
                         error: 'Invalid request'
                     }, 400);
                 }
+
+                // CREATE MATCH
 
                 if (action === 'create') {
                     const formats = ['1V1'];
@@ -739,6 +884,8 @@ if (path === '/api/admin/send-message') {
                     p_match_id: matchId
                 };
 
+                // CANCEL LISTING
+
                 if (action === 'cancel') {
                     const result = await rpc(
                         'cancel_match',
@@ -750,6 +897,8 @@ if (path === '/api/admin/send-message') {
 
                     return json({ success: true });
                 }
+
+                // JOIN, READY, CANCEL PENDING
 
                 if (
                     action === 'join' ||
@@ -797,6 +946,8 @@ if (path === '/api/admin/send-message') {
                     });
                 }
 
+                // LEGACY RESULT ROUTE
+
                 if (action === 'report-result') {
                     if (!['win', 'loss'].includes(body.result)) {
                         return json({
@@ -821,6 +972,8 @@ if (path === '/api/admin/send-message') {
                     });
                 }
 
+                // MUTUAL CANCELLATION
+
                 if (action === 'vote-cancellation') {
                     if (typeof body.accepted !== 'boolean') {
                         return json({
@@ -844,6 +997,8 @@ if (path === '/api/admin/send-message') {
                         status: result.data
                     });
                 }
+
+                // PLAYER CHAT
 
                 if (action === 'send-message') {
                     if (
