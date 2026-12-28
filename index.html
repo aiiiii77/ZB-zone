@@ -2060,7 +2060,543 @@ el('refreshMatches').onclick = () => {
 el('formatFilter').onchange = renderMatches;
 
 el('modeFilter').onchange = renderMatches;
+// PLAYER REVIEW
 
+const oldResultButtons = el('winBtn').parentElement;
+oldResultButtons.hidden = true;
+
+const reviewBtn = node('button', 'REQUEST REVIEW', 'full');
+reviewBtn.type = 'button';
+oldResultButtons.after(reviewBtn);
+
+const originalRenderActiveState = renderActiveState;
+
+renderActiveState = function () {
+    originalRenderActiveState();
+
+    const state =
+        currentLoaded &&
+        currentMatch?.status === 'active' &&
+        activeState?.status === 'active' &&
+        activeState.match_id === currentMatch.id
+            ? activeState : null;
+
+    reviewBtn.hidden = !state;
+    reviewBtn.disabled = busy || !state ||
+        !!state?.review_requested;
+
+    reviewBtn.textContent = state?.review_requested
+        ? 'REVIEW REQUESTED'
+        : 'REQUEST REVIEW';
+
+    el('resultNotice').hidden = !state;
+
+    if (state) {
+        el('resultNotice').textContent = state.review_requested
+            ? 'Waiting for an administrator to review the match.'
+            : 'When the match ends, request an administrator review.';
+    }
+};
+
+reviewBtn.onclick = () => {
+    if (
+        busy || !currentLoaded ||
+        currentMatch?.status !== 'active' ||
+        activeState?.match_id !== currentMatch.id ||
+        activeState?.status !== 'active' ||
+        activeState.review_requested
+    ) return;
+
+    const id = currentMatch.id;
+
+    runAction(
+        () => ZB.requestReview(id),
+        'currentMessage',
+        'Review requested.'
+    );
+};
+
+el('activePanel').querySelector('p.matchmeta').textContent =
+    'Administrators can read match chats for moderation and result review. ' +
+    'Keep messages respectful and do not share personal information.';
+
+
+// ADMIN PANEL
+
+let staffRole = null;
+let adminOffset = 0;
+let adminListVersion = 0;
+let adminChatVersion = 0;
+let adminSessionVersion = 0;
+let adminSelected = null;
+let adminResolving = false;
+
+const adminBtn = node('button', 'ADMIN PANEL', 'secondary');
+adminBtn.type = 'button';
+adminBtn.hidden = true;
+el('epicMessage').before(adminBtn);
+
+const adminDialog = document.createElement('dialog');
+adminDialog.style.cssText =
+    'width:min(980px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box';
+
+adminDialog.innerHTML = `
+    <div class="section-heading" style="margin-top:0">
+        <h2>ADMIN PANEL</h2>
+        <button id="staffClose" class="secondary">Close</button>
+    </div>
+
+    <div class="filters">
+        <select id="staffFilter" aria-label="Match status">
+            <option value="review">Pending review</option>
+            <option value="all">All matches</option>
+            <option value="active">Active</option>
+            <option value="pending">Pending</option>
+            <option value="open">Open</option>
+            <option value="disputed">Disputed</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="expired">Expired</option>
+        </select>
+        <button id="staffRefresh" class="secondary">Refresh</button>
+    </div>
+
+    <p id="staffStatus" role="status"></p>
+    <div id="staffMatches" class="matchlist"></div>
+
+    <div class="current-buttons">
+        <button id="staffPrev" class="secondary" disabled>Previous</button>
+        <button id="staffNext" class="secondary" disabled>Next</button>
+    </div>
+
+    <section id="staffDetail" class="notice" hidden>
+        <h3 id="staffMatchTitle"></h3>
+        <p id="staffTeams"></p>
+
+        <h3>MATCH CHAT</h3>
+
+        <div id="staffChat"
+            style="max-height:300px;overflow:auto"></div>
+
+        <div class="current-buttons">
+            <button id="staffNewer" class="secondary">Newer</button>
+            <button id="staffOlder" class="secondary">Older</button>
+            <button id="staffChatRefresh" class="secondary">
+                Refresh chat
+            </button>
+        </div>
+
+        <div id="staffResolve" hidden>
+            <h3>RESOLVE MATCH</h3>
+
+            <label for="staffReason" class="field-label">
+                Decision reason
+            </label>
+
+            <textarea id="staffReason"
+                maxlength="500" rows="3"
+                style="width:100%;box-sizing:border-box;background:#111;color:white;border:1px solid #444;padding:12px">
+            </textarea>
+
+            <div class="current-buttons">
+                <button id="staffWin1" class="green">
+                    TEAM 1 WINS
+                </button>
+                <button id="staffWin2" class="green">
+                    TEAM 2 WINS
+                </button>
+            </div>
+        </div>
+
+        <p id="staffDetailStatus" role="status"></p>
+    </section>
+`;
+
+document.body.append(adminDialog);
+
+function clearAdminDetail() {
+    adminChatVersion++;
+    adminSelected = null;
+    el('staffDetail').hidden = true;
+    el('staffChat').replaceChildren();
+    el('staffMatchTitle').textContent = '';
+    el('staffTeams').textContent = '';
+    el('staffReason').value = '';
+    el('staffDetailStatus').textContent = '';
+}
+
+function clearAdminData() {
+    adminListVersion++;
+    clearAdminDetail();
+    el('staffMatches').replaceChildren();
+    el('staffStatus').textContent = '';
+    el('staffPrev').disabled = true;
+    el('staffNext').disabled = true;
+}
+
+function removeAdminAccess() {
+    adminSessionVersion++;
+    staffRole = null;
+    adminBtn.hidden = true;
+    clearAdminData();
+
+    if (adminDialog.open) adminDialog.close();
+}
+
+async function checkStaffRole() {
+    const version = adminSessionVersion;
+
+    try {
+        const role = signedIn
+            ? await ZB.getStaffRole()
+            : null;
+
+        if (version !== adminSessionVersion) return false;
+
+        staffRole = ['owner', 'admin'].includes(role)
+            ? role
+            : null;
+
+        adminBtn.hidden = !staffRole;
+
+        if (!staffRole && adminDialog.open) removeAdminAccess();
+
+        return !!staffRole;
+    } catch {
+        if (version === adminSessionVersion) removeAdminAccess();
+        return false;
+    }
+}
+
+const originalUpdateAccount = updateAccount;
+
+updateAccount = async function () {
+    removeAdminAccess();
+
+    try {
+        await originalUpdateAccount();
+    } finally {
+        if (signedIn) await checkStaffRole();
+    }
+};
+
+function adminErrorMessage(error, target) {
+    if (
+        error.message === 'Admin access required' ||
+        error.message === 'Sign in required'
+    ) {
+        removeAdminAccess();
+        el('epicMessage').textContent = error.message;
+        return;
+    }
+
+    el(target).textContent = error.message;
+}
+
+function teamNames(match, team) {
+    return (match.players || [])
+        .filter(player => player.team === team)
+        .map(player => player.epic_name)
+        .join(' + ') || 'Waiting for players';
+}
+
+async function loadAdminMatches() {
+    if (!staffRole || !adminDialog.open) return;
+
+    const version = ++adminListVersion;
+    clearAdminDetail();
+
+    const list = el('staffMatches');
+    list.replaceChildren();
+
+    el('staffStatus').textContent = 'Loading matches...';
+    el('staffPrev').disabled = true;
+    el('staffNext').disabled = true;
+
+    try {
+        const rows = await ZB.adminListMatches(
+            el('staffFilter').value,
+            adminOffset
+        );
+
+        if (
+            version !== adminListVersion ||
+            !adminDialog.open
+        ) return;
+
+        el('staffStatus').textContent =
+            rows.length ? '' : 'No matches found.';
+
+        for (const match of rows) {
+            const card = node('article', '', 'matchrow');
+
+            card.append(
+                node(
+                    'div',
+                    match.format + ' · ' + match.game_mode,
+                    'matchformat'
+                ),
+                node('h3', match.title || 'Match'),
+                node('p', match.status.toUpperCase(), 'matchmeta'),
+                node('p', 'Team 1: ' + teamNames(match, 1)),
+                node('p', 'Team 2: ' + teamNames(match, 2))
+            );
+
+            if (
+                match.review_requested_at &&
+                ['active', 'disputed'].includes(match.status)
+            ) {
+                card.append(
+                    node('p', 'Review requested', 'matchmeta')
+                );
+            }
+
+            if (match.winning_team) {
+                card.append(
+                    node('p', 'Winner: Team ' + match.winning_team)
+                );
+            }
+
+            const button = node(
+                'button', 'VIEW MATCH', 'secondary full'
+            );
+
+            button.onclick = () => openAdminMatch(match);
+
+            card.append(button);
+            list.append(card);
+        }
+
+        el('staffPrev').disabled = adminOffset === 0;
+        el('staffNext').disabled = rows.length < 50;
+
+    } catch (error) {
+        if (version === adminListVersion) {
+            adminErrorMessage(error, 'staffStatus');
+        }
+    }
+}
+
+let adminChatOffset = 0;
+
+async function loadAdminChat() {
+    if (!staffRole || !adminDialog.open || !adminSelected) return;
+
+    const match = adminSelected;
+    const version = ++adminChatVersion;
+    const list = el('staffChat');
+
+    list.replaceChildren();
+
+    el('staffNewer').disabled = true;
+    el('staffOlder').disabled = true;
+    el('staffChatRefresh').disabled = !match.started_at;
+
+    if (!match.started_at) {
+        list.append(
+            node('p', 'Match has not started.', 'matchmeta')
+        );
+        return;
+    }
+
+    list.append(node('p', 'Loading chat...', 'matchmeta'));
+
+    try {
+        const messages = await ZB.adminGetMatchMessages(
+            match.id,
+            adminChatOffset
+        );
+
+        if (
+            version !== adminChatVersion ||
+            !adminDialog.open ||
+            adminSelected?.id !== match.id
+        ) return;
+
+        list.replaceChildren();
+
+        if (!messages.length) {
+            list.append(node('p', 'No messages.', 'matchmeta'));
+        }
+
+        for (const message of messages) {
+            const card = node('div', '', 'chat-message');
+
+            card.append(
+                node(
+                    'div',
+                    message.sender_name + ' · ' +
+                    new Date(message.created_at).toLocaleString(),
+                    'chat-author'
+                ),
+                node('div', message.message, 'chat-text')
+            );
+
+            list.append(card);
+        }
+
+        el('staffNewer').disabled = adminChatOffset === 0;
+        el('staffOlder').disabled = messages.length < 100;
+        list.scrollTop = list.scrollHeight;
+
+    } catch (error) {
+        if (version === adminChatVersion) {
+            list.replaceChildren();
+            adminErrorMessage(error, 'staffDetailStatus');
+        }
+    }
+}
+
+function openAdminMatch(match) {
+    if (adminResolving) return;
+
+    clearAdminDetail();
+    adminSelected = match;
+    adminChatOffset = 0;
+
+    el('staffDetail').hidden = false;
+
+    el('staffMatchTitle').textContent =
+        (match.title || 'Match') + ' · ' +
+        match.status.toUpperCase();
+
+    el('staffTeams').textContent =
+        'Team 1: ' + teamNames(match, 1) +
+        ' | Team 2: ' + teamNames(match, 2);
+
+    el('staffResolve').hidden =
+        !['active', 'disputed'].includes(match.status) ||
+        match.is_own_match;
+
+    if (match.is_own_match) {
+        el('staffDetailStatus').textContent =
+            'Another administrator must resolve your own match.';
+    }
+
+    loadAdminChat();
+
+    el('staffDetail').scrollIntoView({
+        block: 'nearest'
+    });
+}
+
+async function resolveAdminMatch(team) {
+    if (
+        !staffRole ||
+        adminResolving ||
+        !adminSelected ||
+        adminSelected.is_own_match ||
+        !['active', 'disputed'].includes(adminSelected.status)
+    ) return;
+
+    const reason = el('staffReason').value.trim();
+
+    if (!reason) {
+        el('staffDetailStatus').textContent =
+            'Enter a decision reason.';
+        return;
+    }
+
+    const match = adminSelected;
+
+    if (!confirm('Declare Team ' + team + ' the winner?')) return;
+
+    const version = adminSessionVersion;
+
+    adminResolving = true;
+    el('staffWin1').disabled = true;
+    el('staffWin2').disabled = true;
+    el('staffDetailStatus').textContent = 'Saving result...';
+
+    try {
+        await ZB.adminResolveMatch(
+            match.id,
+            team,
+            reason
+        );
+
+        if (
+            version !== adminSessionVersion ||
+            !adminDialog.open
+        ) return;
+
+        await loadAdminMatches();
+
+        el('staffStatus').textContent =
+            'Match resolved successfully.';
+
+        refreshData(true, true);
+
+    } catch (error) {
+        if (
+            version === adminSessionVersion &&
+            adminDialog.open
+        ) {
+            adminErrorMessage(error, 'staffDetailStatus');
+        }
+    } finally {
+        adminResolving = false;
+        el('staffWin1').disabled = false;
+        el('staffWin2').disabled = false;
+    }
+}
+
+adminBtn.onclick = async () => {
+    if (busy || !await checkStaffRole()) return;
+    if (adminDialog.open) return;
+
+    adminOffset = 0;
+    el('staffFilter').value = 'review';
+
+    adminDialog.showModal();
+
+    loadAdminMatches();
+};
+
+el('staffClose').onclick = () => adminDialog.close();
+
+adminDialog.addEventListener('close', () => {
+    if (!adminDialog.open) clearAdminData();
+});
+
+el('staffFilter').onchange = () => {
+    adminOffset = 0;
+    loadAdminMatches();
+};
+
+el('staffRefresh').onclick = loadAdminMatches;
+
+el('staffPrev').onclick = () => {
+    adminOffset = Math.max(0, adminOffset - 50);
+    loadAdminMatches();
+};
+
+el('staffNext').onclick = () => {
+    adminOffset += 50;
+    loadAdminMatches();
+};
+
+el('staffChatRefresh').onclick = () => {
+    adminChatOffset = 0;
+    loadAdminChat();
+};
+
+el('staffOlder').onclick = () => {
+    adminChatOffset += 100;
+    loadAdminChat();
+};
+
+el('staffNewer').onclick = () => {
+    adminChatOffset = Math.max(0, adminChatOffset - 100);
+    loadAdminChat();
+};
+
+el('staffWin1').onclick = () => resolveAdminMatch(1);
+el('staffWin2').onclick = () => resolveAdminMatch(2);
+
+setInterval(() => {
+    if (signedIn && staffRole) checkStaffRole();
+}, 30000);
 setInterval(() => {
 
     if (matches.some(
