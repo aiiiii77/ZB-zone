@@ -384,3 +384,31 @@ async function adminSendMatchMessage(matchId, message) {
 }
 
 window.ZB.adminSendMatchMessage = adminSendMatchMessage;
+async function ownerListStaff() {
+    const result = await adminRequest('staff');
+
+    return result.data || [];
+}
+
+async function ownerFindPlayer(epicName) {
+    const result = await adminRequest(
+        'find-player?name=' + encodeURIComponent(epicName)
+    );
+
+    return result.data || [];
+}
+
+async function ownerSetAdmin(userId, enabled) {
+    const result = await adminRequest('set-admin', 'POST', {
+        userId,
+        enabled
+    });
+
+    return result.data;
+}
+
+Object.assign(window.ZB, {
+    ownerListStaff,
+    ownerFindPlayer,
+    ownerSetAdmin
+});
