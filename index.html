@@ -2872,6 +2872,341 @@ staffComposer.onsubmit = async event => {
         staffInput.disabled = false;
     }
 };
+    // OWNER STAFF MANAGEMENT
+
+const manageStaffBtn = node('button', 'MANAGE STAFF', 'secondary');
+
+manageStaffBtn.type = 'button';
+manageStaffBtn.hidden = staffRole !== 'owner';
+
+el('staffClose').before(manageStaffBtn);
+
+const manageStaffDialog = document.createElement('dialog');
+
+manageStaffDialog.style.cssText =
+    'width:min(650px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box';
+
+manageStaffDialog.innerHTML = `
+    <div class="section-heading" style="margin-top:0">
+        <h2>MANAGE STAFF</h2>
+
+        <button id="manageStaffClose" class="secondary">
+            Close
+        </button>
+    </div>
+
+    <h3>Current staff</h3>
+
+    <div id="ownerStaffList"></div>
+
+    <h3>Add administrator</h3>
+
+    <form id="ownerSearchForm">
+
+        <input id="ownerSearchName"
+            placeholder="Exact Epic Games username"
+            aria-label="Epic Games username"
+            maxlength="100" required>
+
+        <button id="ownerSearchBtn" type="submit" class="full">
+            SEARCH PLAYER
+        </button>
+
+    </form>
+
+    <div id="ownerSearchResults" style="margin-top:15px"></div>
+
+    <p id="ownerStaffStatus" role="status"></p>
+`;
+
+document.body.append(manageStaffDialog);
+
+let ownerListVersion = 0;
+let ownerSearchVersion = 0;
+let ownerStaffBusy = false;
+
+function clearOwnerPanel() {
+    ownerListVersion++;
+    ownerSearchVersion++;
+
+    el('ownerStaffList').replaceChildren();
+    el('ownerSearchResults').replaceChildren();
+    el('ownerSearchName').value = '';
+    el('ownerStaffStatus').textContent = '';
+}
+
+const oldRemoveAdminAccess = removeAdminAccess;
+
+removeAdminAccess = function () {
+    oldRemoveAdminAccess();
+
+    manageStaffBtn.hidden = true;
+
+    if (manageStaffDialog.open) manageStaffDialog.close();
+
+    clearOwnerPanel();
+};
+
+const oldCheckStaffRole = checkStaffRole;
+
+checkStaffRole = async function () {
+    const allowed = await oldCheckStaffRole();
+
+    manageStaffBtn.hidden = staffRole !== 'owner';
+
+    if (staffRole !== 'owner' && manageStaffDialog.open) {
+        manageStaffDialog.close();
+        clearOwnerPanel();
+    }
+
+    return allowed;
+};
+
+function ownerPanelError(error) {
+
+    if (
+        error.message === 'Owner access required' ||
+        error.message === 'Admin access required' ||
+        error.message === 'Sign in required'
+    ) {
+        manageStaffDialog.close();
+        clearOwnerPanel();
+
+        checkStaffRole();
+
+        el('staffStatus').textContent = error.message;
+
+        return;
+    }
+
+    el('ownerStaffStatus').textContent = error.message;
+}
+
+async function loadOwnerStaff() {
+
+    if (staffRole !== 'owner' || !manageStaffDialog.open) return;
+
+    const version = ++ownerListVersion;
+    const list = el('ownerStaffList');
+
+    list.replaceChildren(
+        node('p', 'Loading staff...', 'matchmeta')
+    );
+
+    try {
+        const members = await ZB.ownerListStaff();
+
+        if (
+            version !== ownerListVersion ||
+            !manageStaffDialog.open ||
+            staffRole !== 'owner'
+        ) return;
+
+        list.replaceChildren();
+
+        for (const member of members) {
+
+            const row = node('div', '', 'notice');
+
+            row.append(
+                node('strong', member.epic_name),
+                node('p', member.role.toUpperCase(), 'matchmeta')
+            );
+
+            if (member.role === 'admin') {
+
+                const revoke = node(
+                    'button',
+                    'REMOVE ADMIN',
+                    'red full'
+                );
+
+                revoke.onclick = () =>
+                    changeAdminRole(member, false);
+
+                row.append(revoke);
+            }
+
+            list.append(row);
+        }
+
+    } catch (error) {
+        if (version === ownerListVersion) {
+            ownerPanelError(error);
+        }
+    }
+}
+
+el('ownerSearchForm').onsubmit = async event => {
+
+    event.preventDefault();
+
+    if (ownerStaffBusy || staffRole !== 'owner') return;
+
+    const name = el('ownerSearchName').value.trim();
+
+    if (!name) return;
+
+    const version = ++ownerSearchVersion;
+
+    el('ownerSearchResults').replaceChildren();
+    el('ownerStaffStatus').textContent = 'Searching...';
+
+    try {
+        const players = await ZB.ownerFindPlayer(name);
+
+        if (
+            version !== ownerSearchVersion ||
+            !manageStaffDialog.open ||
+            staffRole !== 'owner'
+        ) return;
+
+        if (!players.length) {
+
+            el('ownerStaffStatus').textContent =
+                'No verified player found.';
+
+            return;
+        }
+
+        if (players.length > 1) {
+
+            el('ownerStaffStatus').textContent =
+                'Multiple accounts match this name. Verify the account before granting access.';
+
+            return;
+        }
+
+        const player = players[0];
+
+        const card = node('div', '', 'notice');
+
+        card.append(
+            node('strong', player.epic_name),
+            node(
+                'p',
+                player.role
+                    ? player.role.toUpperCase()
+                    : 'Verified player',
+                'matchmeta'
+            )
+        );
+
+        if (!player.role) {
+
+            const grant = node(
+                'button',
+                'MAKE ADMIN',
+                'green full'
+            );
+
+            grant.onclick = () =>
+                changeAdminRole(player, true);
+
+            card.append(grant);
+        }
+
+        el('ownerSearchResults').append(card);
+
+        el('ownerStaffStatus').textContent = '';
+
+    } catch (error) {
+        if (version === ownerSearchVersion) {
+            ownerPanelError(error);
+        }
+    }
+};
+
+async function changeAdminRole(player, enabled) {
+
+    if (
+        ownerStaffBusy ||
+        staffRole !== 'owner' ||
+        !manageStaffDialog.open ||
+        player.role === 'owner'
+    ) return;
+
+    if (!confirm(
+        (enabled
+            ? 'Grant admin access to '
+            : 'Remove admin access from ') +
+        player.epic_name + '?'
+    )) return;
+
+    ownerStaffBusy = true;
+    ownerSearchVersion++;
+
+    const version = adminSessionVersion;
+
+    el('ownerSearchBtn').disabled = true;
+    el('ownerStaffStatus').textContent = 'Saving...';
+
+    try {
+        const result = await ZB.ownerSetAdmin(
+            player.user_id,
+            enabled
+        );
+
+        if (
+            version !== adminSessionVersion ||
+            !manageStaffDialog.open ||
+            staffRole !== 'owner'
+        ) return;
+
+        el('ownerSearchResults').replaceChildren();
+        el('ownerSearchName').value = '';
+
+        await loadOwnerStaff();
+
+        if (manageStaffDialog.open && staffRole === 'owner') {
+
+            el('ownerStaffStatus').textContent =
+                result === 'unchanged'
+                    ? 'Permissions unchanged.'
+                    : enabled
+                        ? 'Administrator added successfully.'
+                        : 'Administrator removed successfully.';
+        }
+
+    } catch (error) {
+
+        if (
+            version === adminSessionVersion &&
+            manageStaffDialog.open
+        ) {
+            ownerPanelError(error);
+        }
+
+    } finally {
+        ownerStaffBusy = false;
+
+        el('ownerSearchBtn').disabled = false;
+    }
+}
+
+manageStaffBtn.onclick = async () => {
+
+    await checkStaffRole();
+
+    if (staffRole !== 'owner' || manageStaffDialog.open) return;
+
+    clearOwnerPanel();
+
+    manageStaffDialog.showModal();
+
+    loadOwnerStaff();
+};
+
+el('manageStaffClose').onclick = () => {
+    manageStaffDialog.close();
+};
+
+manageStaffDialog.addEventListener('close', () => {
+
+    if (!manageStaffDialog.open) {
+        clearOwnerPanel();
+    }
+});
 </script>
 
 </body>
