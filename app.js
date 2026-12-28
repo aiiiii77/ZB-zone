@@ -420,3 +420,13 @@ async function adminCancelMatch(matchId, reason) {
 }
 
 window.ZB.adminCancelMatch = adminCancelMatch;
+async function getMatchHistory(offset = 0) {
+
+    const result = await matchRequest(
+        'history?offset=' + encodeURIComponent(offset)
+    );
+
+    return result.history || [];
+}
+
+window.ZB.getMatchHistory = getMatchHistory;
