@@ -376,3 +376,11 @@ Object.assign(window.ZB, {
     adminGetMatchMessages,
     adminResolveMatch
 });
+async function adminSendMatchMessage(matchId, message) {
+    return await adminRequest('send-message', 'POST', {
+        matchId,
+        message
+    });
+}
+
+window.ZB.adminSendMatchMessage = adminSendMatchMessage;
