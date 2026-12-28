@@ -736,7 +736,68 @@ if (path === '/api/admin/cancel') {
         }
 
         // MATCHMAKING API
+if (path === '/api/matches/history') {
 
+    if (request.method !== 'GET') {
+        return json({
+            error: 'Method not allowed'
+        }, 405);
+    }
+
+    try {
+        const user = await getUser(request);
+
+        if (!user?.id) {
+            return json({
+                error: 'Sign in required'
+            }, 401);
+        }
+
+        if (!env.SUPABASE_SECRET_KEY) {
+            return json({
+                error: 'Server configuration missing'
+            }, 503);
+        }
+
+        const offset = Number(
+            url.searchParams.get('offset') ?? '0'
+        );
+
+        if (
+            !Number.isInteger(offset) ||
+            offset < 0 ||
+            offset > 10000
+        ) {
+            return json({
+                error: 'Invalid offset'
+            }, 400);
+        }
+
+        const result = await rpc(
+            'get_my_match_history',
+            {
+                p_user_id: user.id,
+                p_offset: offset
+            },
+            env
+        );
+
+        if (!result.ok) {
+            return json({
+                error: 'Could not load match history'
+            }, 502);
+        }
+
+        return json({
+            history: result.data
+        });
+
+    } catch {
+        return json({
+            error: 'Match history request failed'
+        }, 500);
+    }
+}
         if (path.startsWith('/api/matches/')) {
             try {
                 const action = path.slice('/api/matches/'.length);
