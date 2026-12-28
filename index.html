@@ -2466,9 +2466,9 @@ function openAdminMatch(match) {
 
     el('staffResolve').hidden =
         !['active', 'disputed'].includes(match.status) ||
-        match.is_own_match;
+        (match.is_own_match && staffRole !== 'owner');
 
-    if (match.is_own_match) {
+   if (match.is_own_match && staffRole !== 'owner') {
         el('staffDetailStatus').textContent =
             'Another administrator must resolve your own match.';
     }
@@ -2485,7 +2485,7 @@ async function resolveAdminMatch(team) {
         !staffRole ||
         adminResolving ||
         !adminSelected ||
-        adminSelected.is_own_match ||
+        (adminSelected.is_own_match && staffRole !== 'owner') ||
         !['active', 'disputed'].includes(adminSelected.status)
     ) return;
 
