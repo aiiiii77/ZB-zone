@@ -8,7 +8,7 @@ function json(data, status = 200) {
     });
 }
 
-async function getUser(request) {
+async function fetchUser(request) {
     const authorization = request.headers.get('Authorization');
 
     if (!authorization?.startsWith('Bearer ')) return null;
