@@ -1,0 +1,42 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #09090b;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+}
+
+header {
+    background: #111113;
+    padding: 20px;
+    border-bottom: 1px solid #252525;
+}
+
+button {
+    background: #635bff;
+    color: white;
+    border: none;
+    padding: 14px 24px;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #5148e5;
+}
+
+.card {
+    background: #151518;
+    border: 1px solid #28282d;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+a {
+    color: white;
+    text-decoration: none;
+}
