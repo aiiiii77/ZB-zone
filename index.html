@@ -5,7 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ZB ZONE</title>
 <link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/png" href="/zb-logo.png">
 
+<style>
+header .logo {
+    color: transparent !important;
+    font-size: 0 !important;
+    position: relative;
+    width: 94px;
+    height: 72px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+header .logo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url('/zb-logo.png') center / 112px no-repeat;
+    mix-blend-mode: screen;
+}
+</style>
 <style>
 header {
     display:flex;
