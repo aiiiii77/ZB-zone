@@ -412,3 +412,11 @@ Object.assign(window.ZB, {
     ownerFindPlayer,
     ownerSetAdmin
 });
+async function adminCancelMatch(matchId, reason) {
+    return await adminRequest('cancel', 'POST', {
+        matchId,
+        reason
+    });
+}
+
+window.ZB.adminCancelMatch = adminCancelMatch;
