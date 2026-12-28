@@ -145,6 +145,54 @@ async function getVerification() {
 
     if (error) throw error;
 }
+async function matchRequest(path, method = 'GET', body) {
+    const session = await getSession();
+
+    if (!session) {
+        throw new Error('You must sign in first.');
+    }
+
+    const response = await fetch('/api/matches/' + path, {
+        method,
+        headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json'
+        },
+        body: body === undefined
+            ? undefined
+            : JSON.stringify(body),
+        cache: 'no-store'
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.error || 'Matchmaking request failed'
+        );
+    }
+
+    return result;
+}
+
+async function createMatch(format, gameMode, title = '') {
+    return await matchRequest('create', 'POST', {
+        format,
+        gameMode,
+        title
+    });
+}
+
+async function cancelMatch(matchId) {
+    return await matchRequest('cancel', 'POST', {
+        matchId
+    });
+}
+
+async function listMatches() {
+    const result = await matchRequest('list');
+    return result.matches || [];
+}
 window.ZB = {
     signUp,
     signIn,
@@ -156,5 +204,8 @@ window.ZB = {
     verifyEpic,
     getSession,
     getVerification,
-    initializeProfile
+    initializeProfile,
+    createMatch,
+    cancelMatch,
+    listMatches
 };
