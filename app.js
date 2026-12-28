@@ -138,6 +138,12 @@ async function getVerification() {
     if (error) throw error;
 
     return data?.[0] || null;
+} async function initializeProfile() {
+    const { error } = await db.rpc(
+        'initialize_my_profile'
+    );
+
+    if (error) throw error;
 }
 window.ZB = {
     signUp,
@@ -149,5 +155,6 @@ window.ZB = {
     getDiscordIdentity,
     verifyEpic,
     getSession,
-    getVerification
+    getVerification,
+    initializeProfile
 };
