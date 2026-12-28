@@ -311,7 +311,207 @@ export default {
                 }, 500);
             }
         }
+ if (path === '/api/matches/report-result') {
+            return json({
+                error: 'Only administrators can resolve matches'
+            }, 403);
+        }
 
+        if (
+            path.startsWith('/api/admin/') ||
+            path === '/api/matches/request-review'
+        ) {
+            try {
+                const routes = {
+                    '/api/admin/role': 'GET',
+                    '/api/admin/matches': 'GET',
+                    '/api/admin/messages': 'GET',
+                    '/api/admin/resolve': 'POST',
+                    '/api/matches/request-review': 'POST'
+                };
+
+                const method = routes[path];
+
+                if (!method) {
+                    return json({ error: 'Not found' }, 404);
+                }
+
+                if (request.method !== method) {
+                    return json({ error: 'Method not allowed' }, 405);
+                }
+
+                const user = await getUser(request);
+
+                if (!user?.id) {
+                    return json({ error: 'Sign in required' }, 401);
+                }
+
+                if (!env.SUPABASE_SECRET_KEY) {
+                    return json({ error: 'Server configuration missing' }, 503);
+                }
+
+                const body = method === 'POST'
+                    ? await request.json().catch(() => null)
+                    : null;
+
+                if (method === 'POST' && (
+                    !body ||
+                    typeof body !== 'object' ||
+                    Array.isArray(body)
+                )) {
+                    return json({ error: 'Invalid request' }, 400);
+                }
+
+                if (path === '/api/matches/request-review') {
+                    if (!validMatchId(body.matchId)) {
+                        return json({ error: 'Invalid match ID' }, 400);
+                    }
+
+                    const result = await rpc(
+                        'request_match_review',
+                        {
+                            p_user_id: user.id,
+                            p_match_id: body.matchId
+                        },
+                        env
+                    );
+
+                    if (!result.ok) return matchError(result);
+
+                    return json({
+                        success: true,
+                        status: result.data
+                    });
+                }
+
+                const staff = await rpc(
+                    'get_my_staff_role',
+                    { p_user_id: user.id },
+                    env
+                );
+
+                if (!staff.ok) {
+                    return json({ error: 'Could not check permissions' }, 502);
+                }
+
+                const role = ['owner', 'admin'].includes(staff.data)
+                    ? staff.data
+                    : null;
+
+                if (path === '/api/admin/role') {
+                    return json({ role });
+                }
+
+                if (!role) {
+                    return json({ error: 'Admin access required' }, 403);
+                }
+
+                function adminError(result) {
+                    const message = result.data?.message;
+                    const allowed = [
+                        'Match not found',
+                        'Chat unavailable',
+                        'Match cannot be resolved',
+                        'You cannot resolve your own match',
+                        'Invalid winning team',
+                        'A valid reason is required',
+                        'Invalid player count',
+                        'Missing player profiles',
+                        'Unsupported match format',
+                        'Invalid filter',
+                        'Invalid offset'
+                    ];
+
+                    if (message === 'Admin access required') {
+                        return json({ error: message }, 403);
+                    }
+
+                    return allowed.includes(message)
+                        ? json({ error: message }, 409)
+                        : json({ error: 'Admin request failed' }, 502);
+                }
+
+                if (method === 'GET') {
+                    const offset = Number(
+                        url.searchParams.get('offset') ?? '0'
+                    );
+
+                    if (!Number.isInteger(offset) ||
+                        offset < 0 || offset > 10000) {
+                        return json({ error: 'Invalid offset' }, 400);
+                    }
+
+                    if (path === '/api/admin/matches') {
+                        const filter = url.searchParams.get('filter') ?? 'review';
+
+                        const result = await rpc(
+                            'admin_list_matches',
+                            {
+                                p_admin_id: user.id,
+                                p_filter: filter,
+                                p_offset: offset
+                            },
+                            env
+                        );
+
+                        if (!result.ok) return adminError(result);
+
+                        return json({ matches: result.data });
+                    }
+
+                    const matchId = url.searchParams.get('matchId');
+
+                    if (!validMatchId(matchId)) {
+                        return json({ error: 'Invalid match ID' }, 400);
+                    }
+
+                    const result = await rpc(
+                        'admin_list_match_messages',
+                        {
+                            p_admin_id: user.id,
+                            p_match_id: matchId,
+                            p_offset: offset
+                        },
+                        env
+                    );
+
+                    if (!result.ok) return adminError(result);
+
+                    return json({ messages: result.data });
+                }
+
+                if (
+                    !validMatchId(body.matchId) ||
+                    ![1, 2].includes(body.winningTeam) ||
+                    typeof body.reason !== 'string' ||
+                    body.reason.trim().length === 0 ||
+                    body.reason.trim().length > 500
+                ) {
+                    return json({ error: 'Invalid resolution' }, 400);
+                }
+
+                const result = await rpc(
+                    'admin_resolve_match',
+                    {
+                        p_admin_id: user.id,
+                        p_match_id: body.matchId,
+                        p_winning_team: body.winningTeam,
+                        p_reason: body.reason.trim()
+                    },
+                    env
+                );
+
+                if (!result.ok) return adminError(result);
+
+                return json({
+                    success: true,
+                    status: result.data
+                });
+
+            } catch {
+                return json({ error: 'Admin request failed' }, 500);
+            }
+        }
         if (path.startsWith('/api/matches/')) {
             try {
                 const action = path.slice('/api/matches/'.length);
