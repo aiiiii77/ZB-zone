@@ -93,6 +93,36 @@ async function getDiscordIdentity() {
     ) || null;
 }
 
+async function verifyEpic() {
+    const { data: { session }, error } =
+        await db.auth.getSession();
+
+    if (error || !session) {
+        throw new Error('You must sign in first.');
+    }
+
+    const response = await fetch('/api/verify-epic', {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json'
+        },
+        cache: 'no-store'
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.yuniteStatus
+                ? `Yunite error: ${result.yuniteStatus}`
+                : result.error || 'Verification failed'
+        );
+    }
+
+    return result;
+}
+
 window.ZB = {
     signUp,
     signIn,
@@ -100,5 +130,6 @@ window.ZB = {
     getProfile,
     createProfile,
     connectDiscord,
-    getDiscordIdentity
+    getDiscordIdentity,
+    verifyEpic
 };
