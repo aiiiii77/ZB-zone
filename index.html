@@ -81,7 +81,12 @@ footer {
         <a href="#">Match History</a>
         <a href="#">Discord</a>
     </nav>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
     <button>Sign In</button>
+    <button id="discordBtn" style="background:#5865F2;">
+        Connect Discord
+    </button>
+</div>
 </header>
 
 <main>
@@ -206,6 +211,31 @@ document.getElementById('registerBtn').onclick = async () => {
         message.textContent = error.message;
     }
 };
+    const discordBtn = document.getElementById('discordBtn');
+
+discordBtn.onclick = async () => {
+    try {
+        await window.ZB.connectDiscord();
+    } catch (error) {
+        alert(error.message);
+    }
+};
+
+async function updateDiscordStatus() {
+    try {
+        const identity = await window.ZB.getDiscordIdentity();
+
+        if (identity) {
+            discordBtn.textContent = 'Discord Connected';
+            discordBtn.style.background = '#16a34a';
+            discordBtn.disabled = true;
+        }
+    } catch {
+        // User is not signed in.
+    }
+}
+
+updateDiscordStatus();
 </script>
 </body>
 </html>
