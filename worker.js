@@ -1,4 +1,5 @@
-// ZB ZONE Backend API
+const SUPABASE_URL = 'https://frwgltlumtjfcxprlicq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_eQTEQhxb0bukPDzERIsqJg_LisOwHN7';
 
 export default {
     async fetch(request, env) {
@@ -9,6 +10,112 @@ export default {
                 status: 'online',
                 service: 'ZB ZONE API'
             });
+        }
+
+        if (url.pathname === '/api/verify-epic') {
+            if (request.method !== 'POST') {
+                return Response.json(
+                    { error: 'Method not allowed' },
+                    { status: 405 }
+                );
+            }
+
+            try {
+                const authorization =
+                    request.headers.get('Authorization');
+
+                if (!authorization?.startsWith('Bearer ')) {
+                    return Response.json(
+                        { error: 'Sign in required' },
+                        { status: 401 }
+                    );
+                }
+
+                const authResponse = await fetch(
+                    `${SUPABASE_URL}/auth/v1/user`,
+                    {
+                        headers: {
+                            apikey: SUPABASE_KEY,
+                            Authorization: authorization
+                        }
+                    }
+                );
+
+                if (!authResponse.ok) {
+                    return Response.json(
+                        { error: 'Invalid session' },
+                        { status: 401 }
+                    );
+                }
+
+                const user = await authResponse.json();
+
+                const discord = user.identities?.find(
+                    identity => identity.provider === 'discord'
+                );
+
+                const discordId = discord?.identity_data?.sub;
+
+                if (!discordId || !/^\d{17,20}$/.test(discordId)) {
+                    return Response.json({
+                        verified: false,
+                        message: 'Connect Discord first'
+                    });
+                }
+
+                if (!env.YUNITE_API_KEY || !env.YUNITE_GUILD_ID) {
+                    return Response.json(
+                        { error: 'Server configuration missing' },
+                        { status: 503 }
+                    );
+                }
+
+                const response = await fetch(
+                    `https://yunite.xyz/api/v3/guild/${env.YUNITE_GUILD_ID}/registration/links`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'Y-Api-Token': env.YUNITE_API_KEY,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            type: 'DISCORD',
+                            userIds: [discordId]
+                        })
+                    }
+                );
+
+                if (!response.ok) {
+                    return Response.json({
+                        error: 'Yunite request failed',
+                        yuniteStatus: response.status
+                    }, { status: 502 });
+                }
+
+                const data = await response.json();
+
+                const player = data.users?.find(
+                    entry => entry.discord?.id === discordId
+                );
+
+                if (!player?.epic?.epicID) {
+                    return Response.json({
+                        verified: false,
+                        message: 'Epic Games account not linked'
+                    });
+                }
+
+                return Response.json({
+                    verified: true,
+                    epicName: player.epic.epicName
+                });
+
+            } catch {
+                return Response.json(
+                    { error: 'Verification failed' },
+                    { status: 500 }
+                );
+            }
         }
 
         return env.ASSETS.fetch(request);
