@@ -64,10 +64,52 @@ async function createProfile(username) {
     if (profileError) throw profileError;
 }
 
+async function getDiscordIdentity() {
+    const { data, error } =
+        await db.auth.getUserIdentities();
+
+    if (error) throw error;
+
+    return data.identities.find(
+        identity => identity.provider === 'discord'
+    ) || null;
+}
+
+async function connectDiscord() {
+    const { data: { user }, error: userError } =
+        await db.auth.getUser();
+
+    if (userError || !user) {
+        throw new Error('You must sign in first.');
+    }
+
+    const { error } = await db.auth.linkIdentity({
+        provider: 'discord',
+        options: {
+            redirectTo: window.location.origin + '/'
+        }
+    });
+
+    if (error) throw error;
+}
+
+async function getDiscordIdentity() {
+    const { data, error } =
+        await db.auth.getUserIdentities();
+
+    if (error) throw error;
+
+    return data.identities.find(
+        identity => identity.provider === 'discord'
+    ) || null;
+}
+
 window.ZB = {
     signUp,
     signIn,
     signOut,
     getProfile,
-    createProfile
+    createProfile,
+    connectDiscord,
+    getDiscordIdentity
 };
