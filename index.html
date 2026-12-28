@@ -6,6 +6,37 @@
 <title>ZB ZONE</title>
 <link rel="stylesheet" href="style.css">
     <style>
+body header .logo {
+    color: #ffffff !important;
+    font-size: 22px !important;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: auto;
+    padding-left: 100px;
+    white-space: nowrap;
+}
+
+body header .logo::before {
+    right: auto;
+    width: 94px;
+}
+
+@media (max-width: 550px) {
+    body header .logo {
+        font-size: 17px !important;
+        padding-left: 80px;
+    }
+
+    body header .logo::before {
+        width: 78px;
+        background-size: 98px;
+    }
+}
+</style>
+    <style>
 body > header {
     box-sizing: border-box;
     padding: 12px max(24px, calc((100% - 1300px) / 2));
