@@ -14,31 +14,38 @@ header {
     flex-wrap: wrap;
     gap: 20px;
 }
+
 .logo {
     font-size: 26px;
     font-weight: 900;
     letter-spacing: 2px;
 }
+
 nav {
     display: flex;
     flex-wrap: wrap;
     gap: 25px;
 }
+
 nav a {
     color: #aaa;
     font-size: 14px;
 }
+
 main {
     max-width: 1100px;
     margin: auto;
     padding: 45px 25px;
 }
+
 h1 {
     font-size: 38px;
 }
+
 .subtitle {
     color: #999;
 }
+
 select, input {
     width: 100%;
     padding: 14px;
@@ -48,29 +55,35 @@ select, input {
     border-radius: 6px;
     margin-bottom: 15px;
 }
+
 footer {
     padding: 30px;
     text-align: center;
     color: #666;
 }
+
 [hidden] {
     display: none !important;
 }
+
 #accountActions {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
     align-items: center;
 }
+
 #epicMessage {
     font-size: 13px;
     color: #aaa;
     width: 100%;
     margin: 0;
 }
+
 #accountMenu {
     position: relative;
 }
+
 #accountMenu summary {
     list-style: none;
     cursor: pointer;
@@ -79,18 +92,22 @@ footer {
     border-radius: 10px;
     padding: 12px 18px;
 }
+
 #accountMenu summary::-webkit-details-marker {
     display: none;
 }
+
 #accountName {
     font-size: 15px;
     font-weight: bold;
 }
+
 #accountStatus {
     font-size: 11px;
     margin-top: 5px;
     color: #aaa;
 }
+
 .dropdown {
     position: absolute;
     top: calc(100% + 8px);
@@ -102,6 +119,7 @@ footer {
     padding: 8px;
     z-index: 100;
 }
+
 .dropdown button {
     display: block;
     width: 100%;
@@ -109,15 +127,18 @@ footer {
     text-align: left;
     padding: 12px;
 }
+
 .dropdown button:hover {
     background: #29292e;
 }
+
 .stats {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 12px;
     margin: 25px 0;
 }
+
 .stat {
     background: #202024;
     border: 1px solid #333;
@@ -125,15 +146,18 @@ footer {
     padding: 20px 10px;
     text-align: center;
 }
+
 .stat strong {
     display: block;
     font-size: 26px;
     margin-bottom: 8px;
 }
+
 .stat span {
     font-size: 11px;
     color: #aaa;
 }
+
 dialog {
     background: #151518;
     color: white;
@@ -143,13 +167,16 @@ dialog {
     width: 420px;
     max-width: 90vw;
 }
+
 dialog::backdrop {
     background: rgba(0,0,0,0.75);
 }
+
 button:disabled {
     cursor: default;
     opacity: 0.5;
 }
+
 .section-heading {
     display: flex;
     align-items: center;
@@ -158,23 +185,27 @@ button:disabled {
     flex-wrap: wrap;
     margin-top: 35px;
 }
+
 .filters {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
     margin: 20px 0;
 }
+
 .filters select {
     width: auto;
     flex: 1;
     min-width: 130px;
     margin: 0;
 }
+
 .matchlist {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 15px;
 }
+
 .matchrow {
     background: #151518;
     border: 1px solid #303036;
@@ -182,15 +213,18 @@ button:disabled {
     padding: 22px;
     overflow-wrap: anywhere;
 }
+
 .matchformat {
     color: #a5a0ff;
     font-size: 13px;
     font-weight: bold;
 }
+
 .matchmeta {
     color: #aaa;
     font-size: 13px;
 }
+
 .matchbar {
     display: flex;
     justify-content: space-between;
@@ -199,32 +233,142 @@ button:disabled {
     gap: 12px;
     margin-top: 20px;
 }
+
 .matchrow h3 {
     margin: 15px 0;
 }
+
 .matchrow button {
     padding: 10px 15px;
     font-size: 12px;
 }
-#matchMessage, #createMessage {
+
+#matchMessage, #createMessage, #currentMessage {
     font-size: 13px;
     color: #aaa;
 }
+
 #leaderboard {
     margin-top: 40px;
 }
+
 .secondary {
     background: #303036;
 }
+
 .field-label {
     display: block;
     color: #aaa;
     font-size: 13px;
     margin-bottom: 8px;
 }
+
 .full {
     width: 100%;
     margin-top: 10px;
+}
+
+#currentMatch {
+    background: #151518;
+    border: 1px solid #635bff;
+    border-radius: 12px;
+    padding: 25px;
+    margin: 25px 0;
+}
+
+.current-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.current-header h2 {
+    margin: 0;
+}
+
+#readyTimer {
+    font-size: 28px;
+    font-weight: bold;
+    color: #eab308;
+    font-variant-numeric: tabular-nums;
+}
+
+.teams {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+    margin: 25px 0;
+}
+
+.team {
+    background: #202024;
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 20px;
+    overflow-wrap: anywhere;
+}
+
+.team-label {
+    font-size: 12px;
+    font-weight: bold;
+    color: #aaa;
+    margin-bottom: 15px;
+}
+
+.player {
+    padding: 12px 0;
+}
+
+.player-name {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.player-ready {
+    color: #22c55e;
+    font-size: 13px;
+    font-weight: bold;
+    margin-top: 12px;
+}
+
+.player-waiting {
+    color: #eab308;
+    font-size: 13px;
+    font-weight: bold;
+    margin-top: 12px;
+}
+
+.current-buttons {
+    display: flex;
+    gap: 12px;
+}
+
+.current-buttons button {
+    flex: 1;
+}
+
+#readyBtn {
+    background: #166534;
+}
+
+#cancelPendingBtn {
+    background: #993333;
+}
+
+@media (max-width: 550px) {
+    main {
+        padding: 25px 15px;
+    }
+
+    .teams {
+        grid-template-columns: 1fr;
+    }
+
+    .matchlist {
+        grid-template-columns: 1fr;
+    }
 }
 </style>
 </head>
@@ -295,6 +439,46 @@ button:disabled {
         <p id="matchMessage" role="status">
             Sign in and verify Epic Games to compete.
         </p>
+
+        <section id="currentMatch" hidden>
+
+            <div class="current-header">
+                <h2 id="currentHeading">MATCH FOUND</h2>
+                <span id="readyTimer"></span>
+            </div>
+
+            <p id="currentDetails" class="matchformat"></p>
+
+            <div class="teams">
+
+                <div class="team">
+                    <div class="team-label">TEAM 1</div>
+                    <div id="team1Players"></div>
+                </div>
+
+                <div class="team">
+                    <div class="team-label">TEAM 2</div>
+                    <div id="team2Players"></div>
+                </div>
+
+            </div>
+
+            <div id="currentButtons" class="current-buttons">
+
+                <button id="readyBtn">
+                    READY
+                </button>
+
+                <button id="cancelPendingBtn">
+                    CANCEL
+                </button>
+
+            </div>
+
+            <p id="currentStatus" class="matchmeta"></p>
+            <p id="currentMessage" role="status"></p>
+
+        </section>
 
         <div class="section-heading">
             <h3>AVAILABLE MATCHES</h3>
@@ -438,8 +622,10 @@ button:disabled {
         </label>
 
         <select id="matchFormat">
-            <option>1V1</option>
-            <option>2V2</option>
+            <option value="1V1">1V1</option>
+            <option value="2V2" disabled>
+                2V2 — Coming soon
+            </option>
         </select>
 
         <label class="field-label" for="matchMode">
@@ -502,6 +688,7 @@ const accountStatus = el('accountStatus');
 const profileDialog = el('profileDialog');
 
 let currentVerification = null;
+let signedIn = false;
 let busy = false;
 let matchBusy = false;
 let matches = [];
@@ -509,11 +696,23 @@ let loading = false;
 let loaded = false;
 let generation = 0;
 
+let currentMatch = null;
+let currentLoaded = false;
+let currentLoading = false;
+let serverClock = null;
+
 function node(tag, content = '', className = '') {
     const element = document.createElement(tag);
     element.textContent = content;
     element.className = className;
     return element;
+}
+
+function serverNow() {
+    if (!serverClock) return Date.now();
+
+    return serverClock.time +
+        (performance.now() - serverClock.received);
 }
 
 function renderMatches() {
@@ -544,6 +743,10 @@ function renderMatches() {
     el('createMatchBtn').disabled =
         !currentVerification ||
         !loaded ||
+        !currentLoaded ||
+        !!currentMatch ||
+        loading ||
+        currentLoading ||
         busy ||
         matchBusy ||
         mine.length >= 3;
@@ -551,6 +754,7 @@ function renderMatches() {
     el('refreshMatches').disabled =
         !currentVerification ||
         loading ||
+        currentLoading ||
         busy ||
         matchBusy;
 
@@ -633,18 +837,38 @@ function renderMatches() {
                 'button',
                 m.is_mine
                     ? 'Cancel Match'
-                    : 'Join Match — coming soon'
+                    : m.format === '2V2'
+                        ? 'Duo system coming soon'
+                        : 'JOIN MATCH'
             );
 
-            btn.disabled =
-                !m.is_mine || matchBusy || busy;
-
             if (m.is_mine) {
+
+                btn.disabled =
+                    busy ||
+                    matchBusy ||
+                    loading ||
+                    currentLoading;
 
                 btn.style.background = '#993333';
 
                 btn.onclick = () =>
                     cancelPublished(m.id);
+
+            } else {
+
+                btn.disabled =
+                    m.format !== '1V1' ||
+                    !currentVerification ||
+                    !loaded ||
+                    !currentLoaded ||
+                    !!currentMatch ||
+                    loading ||
+                    currentLoading ||
+                    busy ||
+                    matchBusy;
+
+                btn.onclick = () => joinPublished(m.id);
             }
 
             bar.append(btn);
@@ -679,6 +903,167 @@ function updateClocks() {
                 ':' +
                 String(seconds % 60).padStart(2, '0');
         });
+}
+
+function updateReadyTimer() {
+
+    if (
+        !currentMatch ||
+        currentMatch.status !== 'pending'
+    ) {
+        el('readyTimer').textContent = '';
+        return;
+    }
+
+    const deadline = Date.parse(
+        currentMatch.ready_deadline
+    );
+
+    const seconds = Number.isFinite(deadline)
+        ? Math.max(
+            0,
+            Math.ceil((deadline - serverNow()) / 1000)
+        )
+        : 0;
+
+    el('readyTimer').textContent =
+        String(Math.floor(seconds / 60))
+            .padStart(2, '0') +
+        ':' +
+        String(seconds % 60).padStart(2, '0');
+
+    const me = currentMatch.players?.find(
+        p => p.is_me
+    );
+
+    el('readyBtn').disabled =
+        busy ||
+        matchBusy ||
+        currentLoading ||
+        !currentLoaded ||
+        !me ||
+        !!me.ready ||
+        seconds === 0;
+}
+
+function renderCurrentMatch() {
+
+    const panel = el('currentMatch');
+
+    panel.hidden = !currentMatch;
+
+    if (!currentMatch) {
+        el('team1Players').replaceChildren();
+        el('team2Players').replaceChildren();
+        return;
+    }
+
+    const m = currentMatch;
+
+    const pending = m.status === 'pending';
+
+    el('currentHeading').textContent =
+        pending
+            ? 'MATCH FOUND'
+            : m.status === 'disputed'
+                ? 'MATCH DISPUTED'
+                : 'MATCH ACTIVE';
+
+    el('currentDetails').textContent =
+        m.format + ' · ' +
+        m.game_mode +
+        (m.title ? ' · ' + m.title : '');
+
+    for (const team of [1, 2]) {
+
+        const container = el('team' + team + 'Players');
+
+        container.replaceChildren();
+
+        const players = (m.players || []).filter(
+            player => player.team === team
+        );
+
+        for (const player of players) {
+
+            const card = node('div', '', 'player');
+
+            card.append(
+                node(
+                    'div',
+                    player.epic_name +
+                    (player.is_me ? ' (You)' : ''),
+                    'player-name'
+                )
+            );
+
+            card.append(
+                node(
+                    'p',
+                    player.wins + 'W / ' +
+                    player.losses + 'L',
+                    'matchmeta'
+                )
+            );
+
+            if (pending) {
+
+                card.append(
+                    node(
+                        'div',
+                        player.ready
+                            ? '✓ READY'
+                            : 'WAITING...',
+                        player.ready
+                            ? 'player-ready'
+                            : 'player-waiting'
+                    )
+                );
+            }
+
+            container.append(card);
+        }
+
+        if (!players.length) {
+            container.append(
+                node('p', 'Waiting for player', 'matchmeta')
+            );
+        }
+    }
+
+    el('currentButtons').hidden = !pending;
+
+    const me = (m.players || []).find(
+        player => player.is_me
+    );
+
+    el('readyBtn').textContent =
+        me?.ready ? '✓ READY' : 'READY';
+
+    el('cancelPendingBtn').disabled =
+        busy ||
+        matchBusy ||
+        currentLoading ||
+        !currentLoaded ||
+        !me;
+
+    if (pending) {
+
+        el('currentStatus').textContent =
+            'Waiting for all players to confirm.';
+
+    } else if (m.status === 'disputed') {
+
+        el('currentStatus').textContent =
+            'This match requires staff review.';
+
+    } else {
+
+        el('currentStatus').textContent =
+            'All players are ready. Match chat and result reporting are coming soon.';
+    }
+
+    updateReadyTimer();
 }
 
 async function refreshMatches() {
@@ -723,9 +1108,163 @@ async function refreshMatches() {
     }
 }
 
+async function refreshCurrentMatch() {
+
+    if (!signedIn || currentLoading) return;
+
+    const g = generation;
+
+    currentLoading = true;
+
+    renderCurrentMatch();
+    renderMatches();
+
+    try {
+
+        const data = await window.ZB.getCurrentMatch();
+
+        if (g !== generation) return;
+
+        const previousId = currentMatch?.id;
+
+        currentMatch = data;
+        currentLoaded = true;
+
+        if (data?.server_now) {
+
+            const time = Date.parse(data.server_now);
+
+            if (Number.isFinite(time)) {
+
+                serverClock = {
+                    time,
+                    received: performance.now()
+                };
+            }
+        }
+
+        if (!data) {
+            serverClock = null;
+        }
+
+        el('currentMessage').textContent = '';
+
+        if (previousId !== currentMatch?.id) {
+
+            if (currentMatch) {
+
+                matches = matches.filter(
+                    m => m.id !== currentMatch.id
+                );
+
+                if (el('matchDialog').open) {
+                    el('matchDialog').close();
+                }
+
+                el('currentMatch').hidden = false;
+
+                el('currentMatch').scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+
+            } else if (previousId) {
+
+                el('matchMessage').textContent =
+                    'Your previous match is no longer active.';
+            }
+
+            await refreshMatches();
+        }
+
+    } catch (error) {
+
+        if (g === generation) {
+
+            currentLoaded = false;
+
+            el('currentMessage').textContent =
+                error.message;
+
+            el('matchMessage').textContent =
+                'Could not check current match. ' +
+                error.message;
+        }
+
+    } finally {
+
+        if (g === generation) {
+
+            currentLoading = false;
+
+            renderCurrentMatch();
+            renderMatches();
+        }
+    }
+}
+
+async function refreshAll() {
+
+    await refreshCurrentMatch();
+    await refreshMatches();
+}
+
+async function joinPublished(id) {
+
+    if (
+        matchBusy ||
+        busy ||
+        loading ||
+        currentLoading ||
+        !currentLoaded ||
+        currentMatch ||
+        !currentVerification
+    ) {
+        return;
+    }
+
+    if (!window.confirm('Join this match?')) {
+        return;
+    }
+
+    matchBusy = true;
+
+    setBusy(true);
+
+    try {
+
+        await window.ZB.joinMatch(id);
+
+        matches = matches.filter(
+            m => m.id !== id
+        );
+
+        await refreshAll();
+
+    } catch (error) {
+
+        await refreshAll();
+
+        el('matchMessage').textContent =
+            error.message;
+
+    } finally {
+
+        matchBusy = false;
+
+        setBusy(false);
+    }
+}
+
 async function cancelPublished(id) {
 
-    if (matchBusy || busy || !currentVerification) {
+    if (
+        matchBusy ||
+        busy ||
+        loading ||
+        currentLoading ||
+        !currentVerification
+    ) {
         return;
     }
 
@@ -760,7 +1299,113 @@ async function cancelPublished(id) {
     }
 }
 
+el('readyBtn').onclick = async () => {
+
+    if (
+        busy ||
+        matchBusy ||
+        currentLoading ||
+        !currentLoaded ||
+        currentMatch?.status !== 'pending'
+    ) {
+        return;
+    }
+
+    const id = currentMatch.id;
+
+    matchBusy = true;
+
+    setBusy(true);
+
+    try {
+
+        const result = await window.ZB.readyMatch(id);
+
+        await refreshAll();
+
+        if (result.status === 'expired') {
+
+            el('matchMessage').textContent =
+                'Ready confirmation expired.';
+        }
+
+    } catch (error) {
+
+        await refreshAll();
+
+        el('currentMessage').textContent =
+            error.message;
+
+        el('matchMessage').textContent =
+            error.message;
+
+    } finally {
+
+        matchBusy = false;
+
+        setBusy(false);
+    }
+};
+
+el('cancelPendingBtn').onclick = async () => {
+
+    if (
+        busy ||
+        matchBusy ||
+        currentLoading ||
+        !currentLoaded ||
+        currentMatch?.status !== 'pending'
+    ) {
+        return;
+    }
+
+    if (!window.confirm('Cancel this match?')) {
+        return;
+    }
+
+    const id = currentMatch.id;
+
+    matchBusy = true;
+
+    setBusy(true);
+
+    try {
+
+        await window.ZB.cancelPendingMatch(id);
+
+        await refreshAll();
+
+        el('matchMessage').textContent =
+            'Match cancelled.';
+
+    } catch (error) {
+
+        await refreshAll();
+
+        el('currentMessage').textContent =
+            error.message;
+
+        el('matchMessage').textContent =
+            error.message;
+
+    } finally {
+
+        matchBusy = false;
+
+        setBusy(false);
+    }
+};
+
 el('createMatchBtn').onclick = () => {
+
+    if (
+        currentMatch ||
+        !currentLoaded ||
+        busy ||
+        matchBusy
+    ) {
+        return;
+    }
 
     el('createMessage').textContent = '';
 
@@ -784,7 +1429,15 @@ el('matchForm').onsubmit = async event => {
 
     event.preventDefault();
 
-    if (matchBusy || busy || !currentVerification) {
+    if (
+        matchBusy ||
+        busy ||
+        loading ||
+        currentLoading ||
+        currentMatch ||
+        !currentLoaded ||
+        !currentVerification
+    ) {
         return;
     }
 
@@ -808,7 +1461,7 @@ el('matchForm').onsubmit = async event => {
 
         el('matchDialog').close();
 
-        await refreshMatches();
+        await refreshAll();
 
     } catch (error) {
 
@@ -818,7 +1471,6 @@ el('matchForm').onsubmit = async event => {
     } finally {
 
         matchBusy = false;
-
         el('publishMatch').disabled = false;
         el('publishMatch').textContent = 'PUBLISH MATCH';
 
@@ -826,7 +1478,7 @@ el('matchForm').onsubmit = async event => {
     }
 };
 
-el('refreshMatches').onclick = refreshMatches;
+el('refreshMatches').onclick = refreshAll;
 
 el('formatFilter').onchange = renderMatches;
 
@@ -851,22 +1503,59 @@ setInterval(() => {
         updateClocks();
     }
 
+    updateReadyTimer();
+
 }, 1000);
 
 setInterval(() => {
 
-    if (!busy && !matchBusy && !document.hidden) {
+    if (
+        signedIn &&
+        !busy &&
+        !matchBusy &&
+        !loading &&
+        !currentLoading &&
+        !document.hidden
+    ) {
+
+        refreshCurrentMatch();
+    }
+
+}, 5000);
+
+setInterval(() => {
+
+    if (
+        !busy &&
+        !matchBusy &&
+        !currentLoading &&
+        !document.hidden
+    ) {
 
         refreshMatches();
     }
 
 }, 30000);
 
+document.addEventListener('visibilitychange', () => {
+
+    if (
+        !document.hidden &&
+        signedIn &&
+        !busy &&
+        !matchBusy
+    ) {
+
+        refreshAll();
+    }
+});
+
 function setBusy(value) {
 
     busy = value;
 
     renderMatches();
+    renderCurrentMatch();
 
     signInButton.disabled = value;
     discordBtn.disabled = value;
@@ -885,6 +1574,7 @@ function setBusy(value) {
 async function updateAccount() {
 
     currentVerification = null;
+    signedIn = false;
 
     generation++;
 
@@ -892,10 +1582,16 @@ async function updateAccount() {
     loaded = false;
     matches = [];
 
+    currentMatch = null;
+    currentLoaded = false;
+    currentLoading = false;
+    serverClock = null;
+
     el('matchMessage').textContent =
         'Sign in and verify Epic Games to compete.';
 
     renderMatches();
+    renderCurrentMatch();
 
     signInButton.hidden = true;
     discordBtn.hidden = true;
@@ -912,6 +1608,8 @@ async function updateAccount() {
         return;
     }
 
+    signedIn = true;
+
     accountMenu.hidden = false;
 
     accountName.textContent = 'My Account';
@@ -926,6 +1624,8 @@ async function updateAccount() {
     if (!identity) {
 
         discordBtn.hidden = false;
+
+        await refreshCurrentMatch();
 
         return;
     }
@@ -947,11 +1647,13 @@ async function updateAccount() {
 
         accountStatus.style.color = '#22c55e';
 
-        await refreshMatches();
+        await refreshAll();
 
     } else {
 
         epicBtn.hidden = false;
+
+        await refreshCurrentMatch();
     }
 }
 
