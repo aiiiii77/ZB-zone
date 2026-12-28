@@ -3960,6 +3960,27 @@ manageBansDialog.addEventListener('close', () => {
         clearBanPanel();
     }
 });
+    {
+    const discordLoginBtn = document.createElement('button');
+
+    discordLoginBtn.type = 'button';
+    discordLoginBtn.textContent = 'Sign in with Discord';
+    discordLoginBtn.style.cssText =
+        'width:100%;margin-top:10px;background:#5865F2;color:white;';
+
+    document.getElementById('authForm').appendChild(discordLoginBtn);
+
+    discordLoginBtn.onclick = async () => {
+        discordLoginBtn.disabled = true;
+
+        try {
+            await window.ZB.signInWithDiscord();
+        } catch (error) {
+            alert(error.message);
+            discordLoginBtn.disabled = false;
+        }
+    };
+}
 </script>
 
 </body>
