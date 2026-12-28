@@ -462,3 +462,13 @@ Object.assign(window.ZB, {
     ownerBanPlayer,
     ownerUnbanPlayer
 });
+window.ZB.signInWithDiscord = async function () {
+    const { error } = await db.auth.signInWithOAuth({
+        provider: 'discord',
+        options: {
+            redirectTo: window.location.origin + '/'
+        }
+    });
+
+    if (error) throw error;
+};
