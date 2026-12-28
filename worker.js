@@ -327,6 +327,7 @@ export default {
                     '/api/admin/matches': 'GET',
                     '/api/admin/messages': 'GET',
                     '/api/admin/resolve': 'POST',
+                    '/api/admin/send-message': 'POST',
                     '/api/matches/request-review': 'POST'
                 };
 
@@ -430,7 +431,44 @@ export default {
                         ? json({ error: message }, 409)
                         : json({ error: 'Admin request failed' }, 502);
                 }
+if (path === '/api/admin/send-message') {
 
+    if (
+        !validMatchId(body.matchId) ||
+        typeof body.message !== 'string' ||
+        body.message.trim().length === 0 ||
+        body.message.trim().length > 500
+    ) {
+        return json({
+            error: 'Invalid message'
+        }, 400);
+    }
+
+    const result = await rpc(
+        'admin_send_match_message',
+        {
+            p_admin_id: user.id,
+            p_match_id: body.matchId,
+            p_message: body.message.trim()
+        },
+        env
+    );
+
+    if (!result.ok) {
+        if (result.data?.message === 'Admin access required') {
+            return json({
+                error: 'Admin access required'
+            }, 403);
+        }
+
+        return matchError(result);
+    }
+
+    return json({
+        success: true,
+        messageId: result.data
+    }, 201);
+}
                 if (method === 'GET') {
                     const offset = Number(
                         url.searchParams.get('offset') ?? '0'
@@ -466,7 +504,7 @@ export default {
                     }
 
                     const result = await rpc(
-                        'admin_list_match_messages',
+                       'admin_list_match_messages_v2' ,
                         {
                             p_admin_id: user.id,
                             p_match_id: matchId,
@@ -608,7 +646,7 @@ export default {
                     }
 
                     const functionName = action === 'messages'
-                        ? 'list_match_messages'
+                        ? 'list_match_messages_v2'
                         : 'get_match_active_state';
 
                     const result = await rpc(
