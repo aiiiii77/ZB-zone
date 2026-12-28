@@ -3207,6 +3207,155 @@ manageStaffDialog.addEventListener('close', () => {
         clearOwnerPanel();
     }
 });
+    // ADMIN CANCELLATION
+
+const adminCancelPanel = node('div', '', 'notice');
+
+adminCancelPanel.hidden = true;
+
+const adminCancelReason = document.createElement('textarea');
+
+adminCancelReason.placeholder = 'Cancellation reason';
+adminCancelReason.setAttribute('aria-label', 'Cancellation reason');
+adminCancelReason.maxLength = 500;
+adminCancelReason.rows = 3;
+
+adminCancelReason.style.cssText =
+    'width:100%;box-sizing:border-box;background:#111;color:white;border:1px solid #444;padding:12px';
+
+const adminCancelBtn = node(
+    'button',
+    'CANCEL MATCH',
+    'red full'
+);
+
+adminCancelBtn.type = 'button';
+
+adminCancelPanel.append(
+    node('h3', 'ADMIN CANCELLATION'),
+    adminCancelReason,
+    adminCancelBtn
+);
+
+el('staffDetailStatus').before(adminCancelPanel);
+
+const adminDecisionReason = node('p', '', 'matchmeta');
+
+adminDecisionReason.hidden = true;
+
+el('staffTeams').after(adminDecisionReason);
+
+const previousClearAdminDetail = clearAdminDetail;
+
+clearAdminDetail = function () {
+
+    previousClearAdminDetail();
+
+    adminCancelPanel.hidden = true;
+    adminCancelReason.value = '';
+    adminDecisionReason.hidden = true;
+    adminDecisionReason.textContent = '';
+};
+
+const previousOpenAdminMatch = openAdminMatch;
+
+openAdminMatch = function (match) {
+
+    if (adminResolving) return;
+
+    previousOpenAdminMatch(match);
+
+    const allowed =
+        ['open', 'pending', 'active', 'disputed'].includes(match.status) &&
+        staffRole &&
+        (!match.is_own_match || staffRole === 'owner');
+
+    adminCancelPanel.hidden = !allowed;
+
+    if (match.decision_reason) {
+
+        adminDecisionReason.textContent =
+            'Decision reason: ' + match.decision_reason;
+
+        adminDecisionReason.hidden = false;
+    }
+};
+
+adminCancelBtn.onclick = async () => {
+
+    if (
+        adminResolving ||
+        !staffRole ||
+        !adminDialog.open ||
+        !adminSelected ||
+        adminCancelPanel.hidden ||
+        (adminSelected.is_own_match && staffRole !== 'owner') ||
+        !['open', 'pending', 'active', 'disputed'].includes(adminSelected.status)
+    ) return;
+
+    const reason = adminCancelReason.value.trim();
+
+    if (!reason) {
+
+        el('staffDetailStatus').textContent =
+            'Enter a cancellation reason.';
+
+        return;
+    }
+
+    if (!confirm(
+        'Cancel this match without changing player statistics?'
+    )) return;
+
+    const matchId = adminSelected.id;
+    const version = adminSessionVersion;
+
+    adminResolving = true;
+    adminCancelBtn.disabled = true;
+
+    el('staffWin1').disabled = true;
+    el('staffWin2').disabled = true;
+
+    el('staffDetailStatus').textContent =
+        'Cancelling match...';
+
+    try {
+
+        await ZB.adminCancelMatch(matchId, reason);
+
+        if (
+            version !== adminSessionVersion ||
+            !adminDialog.open
+        ) return;
+
+        await loadAdminMatches();
+
+        el('staffStatus').textContent =
+            'Match cancelled successfully.';
+
+        refreshData(true, true);
+
+    } catch (error) {
+
+        if (
+            version === adminSessionVersion &&
+            adminDialog.open
+        ) {
+            adminErrorMessage(
+                error,
+                'staffDetailStatus'
+            );
+        }
+
+    } finally {
+
+        adminResolving = false;
+        adminCancelBtn.disabled = false;
+
+        el('staffWin1').disabled = false;
+        el('staffWin2').disabled = false;
+    }
+};
 </script>
 
 </body>
