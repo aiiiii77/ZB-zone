@@ -5,6 +5,8 @@ const db = createClient(
     'sb_publishable_eQTEQhxb0bukPDzERIsqJg_LisOwHN7'
 );
 
+// ACCOUNT SYSTEM
+
 async function signUp(email, password) {
     const { error } = await db.auth.signUp({
         email,
@@ -28,15 +30,32 @@ async function signIn(email, password) {
 
 async function signOut() {
     const { error } = await db.auth.signOut();
+
     if (error) throw error;
 }
 
+async function getSession() {
+    const { data, error } = await db.auth.getSession();
+
+    if (error) throw error;
+
+    return data.session;
+}
+
+// PLAYER PROFILE
+
 async function getProfile() {
-    const { data: { user }, error } = await db.auth.getUser();
+    const {
+        data: { user },
+        error
+    } = await db.auth.getUser();
 
     if (error || !user) return null;
 
-    const { data, error: profileError } = await db
+    const {
+        data,
+        error: profileError
+    } = await db
         .from('profiles')
         .select('*')
         .eq('id', user.id)
@@ -47,26 +66,21 @@ async function getProfile() {
     return data;
 }
 
-async function createProfile(username) {
-    const { data: { user }, error } = await db.auth.getUser();
+async function initializeProfile() {
+    const { error } = await db.rpc(
+        'initialize_my_profile'
+    );
 
-    if (error || !user) {
-        throw new Error('You must sign in first.');
-    }
-
-    const { error: profileError } = await db
-        .from('profiles')
-        .insert({
-            id: user.id,
-            username
-        });
-
-    if (profileError) throw profileError;
+    if (error) throw error;
 }
 
+// DISCORD CONNECTION
+
 async function connectDiscord() {
-    const { data: { user }, error: userError } =
-        await db.auth.getUser();
+    const {
+        data: { user },
+        error: userError
+    } = await db.auth.getUser();
 
     if (userError || !user) {
         throw new Error('You must sign in first.');
@@ -93,11 +107,12 @@ async function getDiscordIdentity() {
     ) || null;
 }
 
-async function verifyEpic() {
-    const { data: { session }, error } =
-        await db.auth.getSession();
+// EPIC GAMES VERIFICATION
 
-    if (error || !session) {
+async function verifyEpic() {
+    const session = await getSession();
+
+    if (!session) {
         throw new Error('You must sign in first.');
     }
 
@@ -122,13 +137,6 @@ async function verifyEpic() {
 
     return result;
 }
-async function getSession() {
-    const { data, error } = await db.auth.getSession();
-
-    if (error) throw error;
-
-    return data.session;
-}
 
 async function getVerification() {
     const { data, error } = await db.rpc(
@@ -138,74 +146,142 @@ async function getVerification() {
     if (error) throw error;
 
     return data?.[0] || null;
-} async function initializeProfile() {
-    const { error } = await db.rpc(
-        'initialize_my_profile'
-    );
-
-    if (error) throw error;
 }
-async function matchRequest(path, method = 'GET', body) {
+
+// MATCHMAKING API
+
+async function matchRequest(
+    path,
+    method = 'GET',
+    body
+) {
     const session = await getSession();
 
     if (!session) {
         throw new Error('You must sign in first.');
     }
 
-    const response = await fetch('/api/matches/' + path, {
-        method,
-        headers: {
-            Authorization: `Bearer ${session.access_token}`,
-            'Content-Type': 'application/json'
-        },
-        body: body === undefined
-            ? undefined
-            : JSON.stringify(body),
-        cache: 'no-store'
-    });
+    const response = await fetch(
+        '/api/matches/' + path,
+        {
+            method,
+            headers: {
+                Authorization: `Bearer ${session.access_token}`,
+                'Content-Type': 'application/json'
+            },
+            body: body === undefined
+                ? undefined
+                : JSON.stringify(body),
+            cache: 'no-store'
+        }
+    );
 
-    const result = await response.json();
+    const result = await response.json().catch(
+        () => null
+    );
 
-    if (!response.ok) {
+    if (!response.ok || !result) {
         throw new Error(
-            result.error || 'Matchmaking request failed'
+            result?.error ||
+            'Matchmaking request failed'
         );
     }
 
     return result;
 }
 
-async function createMatch(format, gameMode, title = '') {
-    return await matchRequest('create', 'POST', {
-        format,
-        gameMode,
-        title
-    });
+// CREATE MATCH
+
+async function createMatch(
+    format,
+    gameMode,
+    title = ''
+) {
+    return await matchRequest(
+        'create',
+        'POST',
+        {
+            format,
+            gameMode,
+            title
+        }
+    );
 }
 
+// CANCEL PUBLISHED MATCH
+
 async function cancelMatch(matchId) {
-    return await matchRequest('cancel', 'POST', {
-        matchId
-    });
+    return await matchRequest(
+        'cancel',
+        'POST',
+        { matchId }
+    );
 }
+
+// LIST AVAILABLE MATCHES
 
 async function listMatches() {
     const result = await matchRequest('list');
+
     return result.matches || [];
 }
+
+// JOIN MATCH
+
+async function joinMatch(matchId) {
+    return await matchRequest(
+        'join',
+        'POST',
+        { matchId }
+    );
+}
+
+// READY
+
+async function readyMatch(matchId) {
+    return await matchRequest(
+        'ready',
+        'POST',
+        { matchId }
+    );
+}
+
+// CANCEL PENDING MATCH
+
+async function cancelPendingMatch(matchId) {
+    return await matchRequest(
+        'cancel-pending',
+        'POST',
+        { matchId }
+    );
+}
+
+// GET CURRENT MATCH
+
+async function getCurrentMatch() {
+    const result = await matchRequest('current');
+
+    return result.match || null;
+}
+
+// EXPORT FUNCTIONS
+
 window.ZB = {
     signUp,
     signIn,
     signOut,
+    getSession,
     getProfile,
-    createProfile,
+    initializeProfile,
     connectDiscord,
     getDiscordIdentity,
     verifyEpic,
-    getSession,
     getVerification,
-    initializeProfile,
     createMatch,
     cancelMatch,
-    listMatches
+    listMatches,
+    joinMatch,
+    readyMatch,
+    cancelPendingMatch,
+    getCurrentMatch
 };
