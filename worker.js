@@ -63,7 +63,11 @@ export default {
                     });
                 }
 
-                if (!env.YUNITE_API_KEY || !env.YUNITE_GUILD_ID) {
+                if (
+                    !env.YUNITE_API_KEY ||
+                    !env.YUNITE_GUILD_ID ||
+                    !env.SUPABASE_SECRET_KEY
+                ) {
                     return Response.json(
                         { error: 'Server configuration missing' },
                         { status: 503 }
@@ -98,16 +102,58 @@ export default {
                     entry => entry.discord?.id === discordId
                 );
 
-                if (!player?.epic?.epicID) {
+                if (
+                    !player?.epic?.epicID ||
+                    !player?.epic?.epicName
+                ) {
                     return Response.json({
                         verified: false,
                         message: 'Epic Games account not linked'
                     });
                 }
 
+                const saveResponse = await fetch(
+                    `${SUPABASE_URL}/rest/v1/epic_verifications?on_conflict=user_id`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            apikey: env.SUPABASE_SECRET_KEY,
+                            'Content-Type': 'application/json',
+                            Prefer: 'resolution=merge-duplicates,return=minimal'
+                        },
+                        body: JSON.stringify({
+                            user_id: user.id,
+                            discord_id: discordId,
+                            epic_id: player.epic.epicID,
+                            epic_name: player.epic.epicName,
+                            verified_at: new Date().toISOString()
+                        })
+                    }
+                );
+
+                if (!saveResponse.ok) {
+                    const dbError = await saveResponse.json()
+                        .catch(() => ({}));
+
+                    if (dbError.code === '23505') {
+                        return Response.json({
+                            verified: false,
+                            message: 'This Epic or Discord account is already registered.'
+                        }, { status: 409 });
+                    }
+
+                    return Response.json({
+                        error: 'Could not save verification'
+                    }, { status: 502 });
+                }
+
                 return Response.json({
                     verified: true,
                     epicName: player.epic.epicName
+                }, {
+                    headers: {
+                        'Cache-Control': 'no-store'
+                    }
                 });
 
             } catch {
