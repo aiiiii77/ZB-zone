@@ -3356,6 +3356,224 @@ adminCancelBtn.onclick = async () => {
         el('staffWin2').disabled = false;
     }
 };
+    // PERSONAL MATCH HISTORY
+
+const matchHistoryDialog = document.createElement('dialog');
+
+matchHistoryDialog.style.cssText =
+    'width:min(760px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box';
+
+matchHistoryDialog.innerHTML = `
+    <div class="section-heading" style="margin-top:0">
+        <h2>MATCH HISTORY</h2>
+
+        <button id="historyClose" class="secondary">
+            Close
+        </button>
+    </div>
+
+    <p id="historyStatus" role="status"></p>
+
+    <div id="historyList" style="display:grid;gap:12px"></div>
+
+    <div class="current-buttons" style="margin-top:18px">
+
+        <button id="historyPrev" class="secondary" disabled>
+            Previous
+        </button>
+
+        <button id="historyNext" class="secondary" disabled>
+            Next
+        </button>
+
+    </div>
+`;
+
+document.body.append(matchHistoryDialog);
+
+let historyOffset = 0;
+let historyVersion = 0;
+
+function clearMatchHistory() {
+
+    historyVersion++;
+    historyOffset = 0;
+
+    el('historyList').replaceChildren();
+    el('historyStatus').textContent = '';
+
+    el('historyPrev').disabled = true;
+    el('historyNext').disabled = true;
+}
+
+async function loadMatchHistory() {
+
+    if (!signedIn || !matchHistoryDialog.open) return;
+
+    const version = ++historyVersion;
+    const accountGeneration = generation;
+
+    const list = el('historyList');
+
+    list.replaceChildren();
+
+    el('historyStatus').textContent = 'Loading matches...';
+
+    el('historyPrev').disabled = true;
+    el('historyNext').disabled = true;
+
+    try {
+
+        const rows = await ZB.getMatchHistory(historyOffset);
+
+        if (
+            version !== historyVersion ||
+            accountGeneration !== generation ||
+            !signedIn ||
+            !matchHistoryDialog.open
+        ) return;
+
+        el('historyStatus').textContent =
+            rows.length ? '' : 'No completed matches yet.';
+
+        for (const match of rows) {
+
+            const row = node('article', '', 'matchrow');
+
+            const header = node('div');
+
+            header.style.cssText =
+                'display:flex;justify-content:space-between;align-items:center;gap:12px';
+
+            const opponent = node(
+                'strong',
+                (match.opponents || []).join(' + ') ||
+                'Unknown opponent'
+            );
+
+            const won = match.result === 'win';
+
+            const outcome = node(
+                'strong',
+                won ? 'VICTORY' : 'DEFEAT'
+            );
+
+            outcome.style.color =
+                won ? '#22c55e' : '#f87171';
+
+            header.append(opponent, outcome);
+
+            row.append(
+                header,
+                node(
+                    'p',
+                    match.format + ' · ' + match.game_mode,
+                    'matchmeta'
+                )
+            );
+
+            if (match.title) {
+                row.append(
+                    node('p', match.title)
+                );
+            }
+
+            if (match.completed_at) {
+                row.append(
+                    node(
+                        'p',
+                        new Date(match.completed_at)
+                            .toLocaleString('en-GB'),
+                        'matchmeta'
+                    )
+                );
+            }
+
+            list.append(row);
+        }
+
+        el('historyPrev').disabled = historyOffset === 0;
+
+        el('historyNext').disabled =
+            rows.length < 30 ||
+            historyOffset + 30 > 10000;
+
+    } catch (error) {
+
+        if (
+            version === historyVersion &&
+            accountGeneration === generation &&
+            matchHistoryDialog.open
+        ) {
+            el('historyStatus').textContent = error.message;
+            el('historyPrev').disabled = historyOffset === 0;
+        }
+    }
+}
+
+const historyLink = [...document.querySelectorAll('header nav a')]
+    .find(link => link.textContent.trim() === 'Match History');
+
+if (historyLink) {
+
+    historyLink.onclick = event => {
+
+        event.preventDefault();
+
+        if (busy) return;
+
+        if (!signedIn) {
+            el('signInBtn').click();
+            return;
+        }
+
+        if (matchHistoryDialog.open) return;
+
+        clearMatchHistory();
+
+        matchHistoryDialog.showModal();
+
+        loadMatchHistory();
+    };
+}
+
+el('historyClose').onclick = () => {
+    matchHistoryDialog.close();
+};
+
+el('historyPrev').onclick = () => {
+
+    historyOffset = Math.max(0, historyOffset - 30);
+
+    loadMatchHistory();
+};
+
+el('historyNext').onclick = () => {
+
+    historyOffset += 30;
+
+    loadMatchHistory();
+};
+
+matchHistoryDialog.addEventListener('close', () => {
+
+    if (!matchHistoryDialog.open) {
+        clearMatchHistory();
+    }
+});
+
+const previousHistoryUpdateAccount = updateAccount;
+
+updateAccount = async function () {
+
+    if (matchHistoryDialog.open) {
+        matchHistoryDialog.close();
+    }
+
+    clearMatchHistory();
+
+    await previousHistoryUpdateAccount();
+};
 </script>
 
 </body>
