@@ -472,3 +472,90 @@ window.ZB.signInWithDiscord = async function () {
 
     if (error) throw error;
 };
+// ZB ZONE - MATCH NOTIFICATION SOUND
+
+{
+    let audioContext = null;
+    let initialized = false;
+    const notifiedMatches = new Set();
+
+    async function unlockAudio() {
+        try {
+            const AudioContextClass =
+                window.AudioContext || window.webkitAudioContext;
+
+            if (!AudioContextClass) return;
+
+            if (!audioContext) {
+                audioContext = new AudioContextClass();
+            }
+
+            await audioContext.resume();
+        } catch {
+            // Audio is unavailable.
+        }
+    }
+
+    document.addEventListener('pointerdown', unlockAudio);
+    document.addEventListener('keydown', unlockAudio);
+
+    function playMatchSound() {
+        if (!audioContext || audioContext.state !== 'running') return;
+
+        try {
+            const now = audioContext.currentTime;
+
+            [660, 880].forEach((frequency, index) => {
+                const oscillator = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                const start = now + index * 0.16;
+
+                oscillator.type = 'sine';
+                oscillator.frequency.value = frequency;
+
+                gain.gain.setValueAtTime(0.001, start);
+                gain.gain.exponentialRampToValueAtTime(
+                    0.08, start + 0.025
+                );
+                gain.gain.exponentialRampToValueAtTime(
+                    0.001, start + 0.15
+                );
+
+                oscillator.connect(gain);
+                gain.connect(audioContext.destination);
+
+                oscillator.start(start);
+                oscillator.stop(start + 0.16);
+            });
+        } catch {
+            // Sound must not interrupt matchmaking.
+        }
+    }
+
+    const originalGetCurrentMatch = window.ZB.getCurrentMatch;
+
+    window.ZB.getCurrentMatch = async function (...args) {
+        const match = await originalGetCurrentMatch(...args);
+
+        const isHost = match?.players?.some(player =>
+            player.is_me && Number(player.team) === 1
+        );
+
+        if (match?.status === 'pending' && isHost) {
+            const notificationId =
+                match.id + ':' + match.ready_deadline;
+
+            if (!notifiedMatches.has(notificationId)) {
+                notifiedMatches.add(notificationId);
+
+                if (initialized) {
+                    playMatchSound();
+                }
+            }
+        }
+
+        initialized = true;
+
+        return match;
+    };
+}
