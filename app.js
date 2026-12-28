@@ -430,3 +430,35 @@ async function getMatchHistory(offset = 0) {
 }
 
 window.ZB.getMatchHistory = getMatchHistory;
+async function ownerListBans() {
+
+    const result = await adminRequest('bans');
+
+    return result.data || [];
+}
+
+async function ownerBanPlayer(userId, reason) {
+
+    const result = await adminRequest('ban-player', 'POST', {
+        userId,
+        reason
+    });
+
+    return result.data;
+}
+
+async function ownerUnbanPlayer(banId, reason) {
+
+    const result = await adminRequest('unban-player', 'POST', {
+        banId,
+        reason
+    });
+
+    return result.data;
+}
+
+Object.assign(window.ZB, {
+    ownerListBans,
+    ownerBanPlayer,
+    ownerUnbanPlayer
+});
