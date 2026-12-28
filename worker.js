@@ -95,18 +95,90 @@ async function rpc(name, parameters, env) {
     };
 }
 
+async function checkVerification(user, env) {
+    const discordId = getDiscordId(user);
+
+    if (!discordId) {
+        return json({
+            error: 'Connect Discord first'
+        }, 403);
+    }
+
+    if (
+        !env.YUNITE_API_KEY ||
+        !env.YUNITE_GUILD_ID ||
+        !env.SUPABASE_SECRET_KEY
+    ) {
+        return json({
+            error: 'Server configuration missing'
+        }, 503);
+    }
+
+    const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/epic_verifications?user_id=eq.${encodeURIComponent(user.id)}&select=discord_id,epic_id`,
+        {
+            headers: {
+                apikey: env.SUPABASE_SECRET_KEY
+            }
+        }
+    );
+
+    if (!response.ok) {
+        return json({
+            error: 'Could not check verification'
+        }, 502);
+    }
+
+    const verifications = await response.json();
+    const saved = verifications[0];
+
+    if (!saved || saved.discord_id !== discordId) {
+        return json({
+            error: 'Epic verification required'
+        }, 403);
+    }
+
+    const epic = await getEpicPlayer(discordId, env);
+
+    if (epic.error) {
+        return json({
+            error: 'Verification service unavailable',
+            yuniteStatus: epic.status
+        }, 503);
+    }
+
+    if (
+        !epic.player?.epic?.epicID ||
+        epic.player.epic.epicID !== saved.epic_id
+    ) {
+        return json({
+            error: 'Epic verification no longer valid'
+        }, 403);
+    }
+
+    return null;
+}
+
+function validMatchId(id) {
+    return typeof id === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
+
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
+        const path = url.pathname;
 
-        if (url.pathname === '/api/status') {
+        if (path === '/api/status') {
             return json({
                 status: 'online',
                 service: 'ZB ZONE API'
             });
         }
 
-        if (url.pathname === '/api/verify-epic') {
+        // EPIC GAMES VERIFICATION
+
+        if (path === '/api/verify-epic') {
             if (request.method !== 'POST') {
                 return json({
                     error: 'Method not allowed'
@@ -142,7 +214,8 @@ export default {
                 }
 
                 const result = await getEpicPlayer(
-                    discordId, env
+                    discordId,
+                    env
                 );
 
                 if (result.error) {
@@ -184,7 +257,8 @@ export default {
                 );
 
                 if (!saveResponse.ok) {
-                    const dbError = await saveResponse.json()
+                    const dbError = await saveResponse
+                        .json()
                         .catch(() => ({}));
 
                     if (dbError.code === '23505') {
@@ -211,24 +285,30 @@ export default {
             }
         }
 
-        if (url.pathname.startsWith('/api/matches/')) {
-            try {
-                const path = url.pathname;
+        // MATCHMAKING SYSTEM
 
-                if (![
+        if (path.startsWith('/api/matches/')) {
+            try {
+                const allowedPaths = [
                     '/api/matches/create',
                     '/api/matches/cancel',
-                    '/api/matches/list'
-                ].includes(path)) {
+                    '/api/matches/list',
+                    '/api/matches/join',
+                    '/api/matches/ready',
+                    '/api/matches/cancel-pending',
+                    '/api/matches/current'
+                ];
+
+                if (!allowedPaths.includes(path)) {
                     return json({
                         error: 'Not found'
                     }, 404);
                 }
 
-                const expectedMethod =
-                    path === '/api/matches/list'
-                        ? 'GET'
-                        : 'POST';
+                const expectedMethod = [
+                    '/api/matches/list',
+                    '/api/matches/current'
+                ].includes(path) ? 'GET' : 'POST';
 
                 if (request.method !== expectedMethod) {
                     return json({
@@ -250,6 +330,8 @@ export default {
                     }, 503);
                 }
 
+                // LIST AVAILABLE MATCHES
+
                 if (path === '/api/matches/list') {
                     const result = await rpc(
                         'list_open_matches',
@@ -268,6 +350,26 @@ export default {
                     });
                 }
 
+                // GET CURRENT MATCH
+
+                if (path === '/api/matches/current') {
+                    const result = await rpc(
+                        'get_my_current_match',
+                        { p_user_id: user.id },
+                        env
+                    );
+
+                    if (!result.ok) {
+                        return json({
+                            error: 'Could not load current match'
+                        }, 502);
+                    }
+
+                    return json({
+                        match: result.data
+                    });
+                }
+
                 const body = await request.json()
                     .catch(() => null);
 
@@ -276,6 +378,8 @@ export default {
                         error: 'Invalid request'
                     }, 400);
                 }
+
+                // CREATE MATCH
 
                 if (path === '/api/matches/create') {
                     const formats = ['1V1', '2V2'];
@@ -300,67 +404,11 @@ export default {
                         }, 400);
                     }
 
-                    const discordId = getDiscordId(user);
+                    const verificationError =
+                        await checkVerification(user, env);
 
-                    if (!discordId) {
-                        return json({
-                            error: 'Connect Discord first'
-                        }, 403);
-                    }
-
-                    if (
-                        !env.YUNITE_API_KEY ||
-                        !env.YUNITE_GUILD_ID
-                    ) {
-                        return json({
-                            error: 'Server configuration missing'
-                        }, 503);
-                    }
-
-                    const verificationResponse = await fetch(
-                        `${SUPABASE_URL}/rest/v1/epic_verifications?user_id=eq.${encodeURIComponent(user.id)}&select=discord_id,epic_id`,
-                        {
-                            headers: {
-                                apikey: env.SUPABASE_SECRET_KEY
-                            }
-                        }
-                    );
-
-                    if (!verificationResponse.ok) {
-                        return json({
-                            error: 'Could not check verification'
-                        }, 502);
-                    }
-
-                    const verifications =
-                        await verificationResponse.json();
-
-                    const saved = verifications[0];
-
-                    if (!saved || saved.discord_id !== discordId) {
-                        return json({
-                            error: 'Epic verification required'
-                        }, 403);
-                    }
-
-                    const epic = await getEpicPlayer(
-                        discordId, env
-                    );
-
-                    if (epic.error) {
-                        return json({
-                            error: 'Verification service unavailable',
-                            yuniteStatus: epic.status
-                        }, 503);
-                    }
-
-                    if (
-                        !epic.player?.epic?.epicID ||
-                        epic.player.epic.epicID !== saved.epic_id
-                    ) {
-                        return json({
-                            error: 'Epic account verification no longer valid'
-                        }, 403);
+                    if (verificationError) {
+                        return verificationError;
                     }
 
                     const result = await rpc(
@@ -377,12 +425,19 @@ export default {
                     if (!result.ok) {
                         const message = result.data?.message;
 
-                        if (message === 'Maximum of 3 open matches reached') {
-                            return json({ error: message }, 409);
+                        if (
+                            message ===
+                            'Maximum of 3 open matches reached'
+                        ) {
+                            return json({
+                                error: message
+                            }, 409);
                         }
 
                         if (message === 'Verification required') {
-                            return json({ error: message }, 403);
+                            return json({
+                                error: message
+                            }, 403);
                         }
 
                         return json({
@@ -396,18 +451,19 @@ export default {
                     }, 201);
                 }
 
+                // VALIDATE MATCH ID
+
+                const matchId = body.matchId;
+
+                if (!validMatchId(matchId)) {
+                    return json({
+                        error: 'Invalid match ID'
+                    }, 400);
+                }
+
+                // CANCEL PUBLISHED MATCH
+
                 if (path === '/api/matches/cancel') {
-                    const matchId = body.matchId;
-
-                    if (
-                        typeof matchId !== 'string' ||
-                        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(matchId)
-                    ) {
-                        return json({
-                            error: 'Invalid match ID'
-                        }, 400);
-                    }
-
                     const result = await rpc(
                         'cancel_match',
                         {
@@ -418,7 +474,10 @@ export default {
                     );
 
                     if (!result.ok) {
-                        if (result.data?.message === 'Match cannot be cancelled') {
+                        if (
+                            result.data?.message ===
+                            'Match cannot be cancelled'
+                        ) {
                             return json({
                                 error: 'Match cannot be cancelled'
                             }, 409);
@@ -429,10 +488,77 @@ export default {
                         }, 502);
                     }
 
-                    return json({
-                        success: true
-                    });
+                    return json({ success: true });
                 }
+
+                // CLEAN UP EXPIRED MATCHES
+
+                const cleanup = await rpc(
+                    'expire_pending_matches',
+                    {},
+                    env
+                );
+
+                if (!cleanup.ok) {
+                    return json({
+                        error: 'Match service unavailable'
+                    }, 503);
+                }
+
+                // VERIFY PLAYER BEFORE JOINING
+
+                if (path === '/api/matches/join') {
+                    const verificationError =
+                        await checkVerification(user, env);
+
+                    if (verificationError) {
+                        return verificationError;
+                    }
+                }
+
+                // JOIN, READY AND CANCEL PENDING
+
+                const functions = {
+                    '/api/matches/join': 'join_match',
+                    '/api/matches/ready': 'ready_match',
+                    '/api/matches/cancel-pending': 'cancel_pending_match'
+                };
+
+                const result = await rpc(
+                    functions[path],
+                    {
+                        p_user_id: user.id,
+                        p_match_id: matchId
+                    },
+                    env
+                );
+
+                if (!result.ok) {
+                    const allowedErrors = [
+                        'Match not found',
+                        'Match is no longer available',
+                        'You cannot join your own match',
+                        'Duo system coming soon',
+                        'Verification required',
+                        'A player already has an ongoing match',
+                        'You are not in this match',
+                        'Match is not pending',
+                        'Match cannot be cancelled'
+                    ];
+
+                    const message = result.data?.message;
+
+                    return json({
+                        error: allowedErrors.includes(message)
+                            ? message
+                            : 'Could not process match request'
+                    }, allowedErrors.includes(message) ? 409 : 502);
+                }
+
+                return json({
+                    success: true,
+                    status: result.data
+                });
 
             } catch {
                 return json({
@@ -440,6 +566,8 @@ export default {
                 }, 500);
             }
         }
+
+        // WEBSITE FILES
 
         return env.ASSETS.fetch(request);
     }
