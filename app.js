@@ -122,7 +122,23 @@ async function verifyEpic() {
 
     return result;
 }
+async function getSession() {
+    const { data, error } = await db.auth.getSession();
 
+    if (error) throw error;
+
+    return data.session;
+}
+
+async function getVerification() {
+    const { data, error } = await db.rpc(
+        'get_my_verification'
+    );
+
+    if (error) throw error;
+
+    return data?.[0] || null;
+}
 window.ZB = {
     signUp,
     signIn,
@@ -131,5 +147,7 @@ window.ZB = {
     createProfile,
     connectDiscord,
     getDiscordIdentity,
-    verifyEpic
+    verifyEpic,
+    getSession,
+    getVerification
 };
