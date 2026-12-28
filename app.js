@@ -64,17 +64,6 @@ async function createProfile(username) {
     if (profileError) throw profileError;
 }
 
-async function getDiscordIdentity() {
-    const { data, error } =
-        await db.auth.getUserIdentities();
-
-    if (error) throw error;
-
-    return data.identities.find(
-        identity => identity.provider === 'discord'
-    ) || null;
-}
-
 async function connectDiscord() {
     const { data: { user }, error: userError } =
         await db.auth.getUser();
