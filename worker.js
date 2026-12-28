@@ -4,18 +4,14 @@ const SUPABASE_KEY = 'sb_publishable_eQTEQhxb0bukPDzERIsqJg_LisOwHN7';
 function json(data, status = 200) {
     return Response.json(data, {
         status,
-        headers: {
-            'Cache-Control': 'no-store'
-        }
+        headers: { 'Cache-Control': 'no-store' }
     });
 }
 
 async function getUser(request) {
     const authorization = request.headers.get('Authorization');
 
-    if (!authorization?.startsWith('Bearer ')) {
-        return null;
-    }
+    if (!authorization?.startsWith('Bearer ')) return null;
 
     const response = await fetch(
         `${SUPABASE_URL}/auth/v1/user`,
@@ -99,9 +95,7 @@ async function checkVerification(user, env) {
     const discordId = getDiscordId(user);
 
     if (!discordId) {
-        return json({
-            error: 'Connect Discord first'
-        }, 403);
+        return json({ error: 'Connect Discord first' }, 403);
     }
 
     if (
@@ -164,6 +158,41 @@ function validMatchId(id) {
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
+function matchError(result) {
+    const allowedErrors = [
+        'Match not found',
+        'Match is no longer available',
+        'You cannot join your own match',
+        'Duo system coming soon',
+        'Verification required',
+        'A player already has an ongoing match',
+        'You are not in this match',
+        'Match is not pending',
+        'Match cannot be cancelled',
+        'Match is not active',
+        'Invalid result',
+        'Result already submitted',
+        'Invalid player count',
+        'Unsupported match format',
+        'Invalid cancellation vote',
+        'A result has already been submitted',
+        'No cancellation request',
+        'Invalid message',
+        'You are sending messages too fast',
+        'Chat access denied',
+        'Match has not started',
+        'Maximum of 3 open matches reached'
+    ];
+
+    const message = result.data?.message;
+
+    return json({
+        error: allowedErrors.includes(message)
+            ? message
+            : 'Could not process match request'
+    }, allowedErrors.includes(message) ? 409 : 502);
+}
+
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
@@ -175,8 +204,6 @@ export default {
                 service: 'ZB ZONE API'
             });
         }
-
-        // EPIC GAMES VERIFICATION
 
         if (path === '/api/verify-epic') {
             if (request.method !== 'POST') {
@@ -285,30 +312,40 @@ export default {
             }
         }
 
-        // MATCHMAKING SYSTEM
-
         if (path.startsWith('/api/matches/')) {
             try {
-                const allowedPaths = [
-                    '/api/matches/create',
-                    '/api/matches/cancel',
-                    '/api/matches/list',
-                    '/api/matches/join',
-                    '/api/matches/ready',
-                    '/api/matches/cancel-pending',
-                    '/api/matches/current'
+                const action = path.slice('/api/matches/'.length);
+
+                const getActions = [
+                    'list',
+                    'current',
+                    'messages',
+                    'active-state'
                 ];
 
-                if (!allowedPaths.includes(path)) {
+                const postActions = [
+                    'create',
+                    'cancel',
+                    'join',
+                    'ready',
+                    'cancel-pending',
+                    'report-result',
+                    'vote-cancellation',
+                    'send-message'
+                ];
+
+                if (
+                    !getActions.includes(action) &&
+                    !postActions.includes(action)
+                ) {
                     return json({
                         error: 'Not found'
                     }, 404);
                 }
 
-                const expectedMethod = [
-                    '/api/matches/list',
-                    '/api/matches/current'
-                ].includes(path) ? 'GET' : 'POST';
+                const expectedMethod = getActions.includes(action)
+                    ? 'GET'
+                    : 'POST';
 
                 if (request.method !== expectedMethod) {
                     return json({
@@ -330,59 +367,80 @@ export default {
                     }, 503);
                 }
 
-                // LIST AVAILABLE MATCHES
-
-                if (path === '/api/matches/list') {
+                if (action === 'list') {
                     const result = await rpc(
                         'list_open_matches',
                         { p_user_id: user.id },
                         env
                     );
 
-                    if (!result.ok) {
-                        return json({
-                            error: 'Could not load matches'
-                        }, 502);
-                    }
+                    if (!result.ok) return matchError(result);
 
                     return json({
                         matches: result.data
                     });
                 }
 
-                // GET CURRENT MATCH
-
-                if (path === '/api/matches/current') {
+                if (action === 'current') {
                     const result = await rpc(
                         'get_my_current_match',
                         { p_user_id: user.id },
                         env
                     );
 
-                    if (!result.ok) {
-                        return json({
-                            error: 'Could not load current match'
-                        }, 502);
-                    }
+                    if (!result.ok) return matchError(result);
 
                     return json({
                         match: result.data
                     });
                 }
 
-                const body = await request.json()
-                    .catch(() => null);
+                if (
+                    action === 'messages' ||
+                    action === 'active-state'
+                ) {
+                    const matchId = url.searchParams.get('matchId');
 
-                if (!body || typeof body !== 'object') {
+                    if (!validMatchId(matchId)) {
+                        return json({
+                            error: 'Invalid match ID'
+                        }, 400);
+                    }
+
+                    const functionName = action === 'messages'
+                        ? 'list_match_messages'
+                        : 'get_match_active_state';
+
+                    const result = await rpc(
+                        functionName,
+                        {
+                            p_user_id: user.id,
+                            p_match_id: matchId
+                        },
+                        env
+                    );
+
+                    if (!result.ok) return matchError(result);
+
+                    return action === 'messages'
+                        ? json({ messages: result.data })
+                        : json({ state: result.data });
+                }
+
+                const body = await request.json().catch(() => null);
+
+                if (
+                    !body ||
+                    typeof body !== 'object' ||
+                    Array.isArray(body)
+                ) {
                     return json({
                         error: 'Invalid request'
                     }, 400);
                 }
 
-                // CREATE MATCH
-
-                if (path === '/api/matches/create') {
-                    const formats = ['1V1', '2V2'];
+                if (action === 'create') {
+                    const formats = ['1V1'];
 
                     const modes = [
                         'Zero Build Realistic',
@@ -422,36 +480,13 @@ export default {
                         env
                     );
 
-                    if (!result.ok) {
-                        const message = result.data?.message;
-
-                        if (
-                            message ===
-                            'Maximum of 3 open matches reached'
-                        ) {
-                            return json({
-                                error: message
-                            }, 409);
-                        }
-
-                        if (message === 'Verification required') {
-                            return json({
-                                error: message
-                            }, 403);
-                        }
-
-                        return json({
-                            error: 'Could not create match'
-                        }, 502);
-                    }
+                    if (!result.ok) return matchError(result);
 
                     return json({
                         success: true,
                         matchId: result.data
                     }, 201);
                 }
-
-                // VALIDATE MATCH ID
 
                 const matchId = body.matchId;
 
@@ -461,104 +496,148 @@ export default {
                     }, 400);
                 }
 
-                // CANCEL PUBLISHED MATCH
+                const parameters = {
+                    p_user_id: user.id,
+                    p_match_id: matchId
+                };
 
-                if (path === '/api/matches/cancel') {
+                if (action === 'cancel') {
                     const result = await rpc(
                         'cancel_match',
-                        {
-                            p_user_id: user.id,
-                            p_match_id: matchId
-                        },
+                        parameters,
                         env
                     );
 
-                    if (!result.ok) {
-                        if (
-                            result.data?.message ===
-                            'Match cannot be cancelled'
-                        ) {
-                            return json({
-                                error: 'Match cannot be cancelled'
-                            }, 409);
-                        }
-
-                        return json({
-                            error: 'Could not cancel match'
-                        }, 502);
-                    }
+                    if (!result.ok) return matchError(result);
 
                     return json({ success: true });
                 }
 
-                // CLEAN UP EXPIRED MATCHES
+                if (
+                    action === 'join' ||
+                    action === 'ready' ||
+                    action === 'cancel-pending'
+                ) {
+                    const cleanup = await rpc(
+                        'expire_pending_matches',
+                        {},
+                        env
+                    );
 
-                const cleanup = await rpc(
-                    'expire_pending_matches',
-                    {},
-                    env
-                );
-
-                if (!cleanup.ok) {
-                    return json({
-                        error: 'Match service unavailable'
-                    }, 503);
-                }
-
-                // VERIFY PLAYER BEFORE JOINING
-
-                if (path === '/api/matches/join') {
-                    const verificationError =
-                        await checkVerification(user, env);
-
-                    if (verificationError) {
-                        return verificationError;
+                    if (!cleanup.ok) {
+                        return json({
+                            error: 'Match service unavailable'
+                        }, 503);
                     }
-                }
 
-                // JOIN, READY AND CANCEL PENDING
+                    if (action === 'join') {
+                        const verificationError =
+                            await checkVerification(user, env);
 
-                const functions = {
-                    '/api/matches/join': 'join_match',
-                    '/api/matches/ready': 'ready_match',
-                    '/api/matches/cancel-pending': 'cancel_pending_match'
-                };
+                        if (verificationError) {
+                            return verificationError;
+                        }
+                    }
 
-                const result = await rpc(
-                    functions[path],
-                    {
-                        p_user_id: user.id,
-                        p_match_id: matchId
-                    },
-                    env
-                );
+                    const functions = {
+                        join: 'join_match',
+                        ready: 'ready_match',
+                        'cancel-pending': 'cancel_pending_match'
+                    };
 
-                if (!result.ok) {
-                    const allowedErrors = [
-                        'Match not found',
-                        'Match is no longer available',
-                        'You cannot join your own match',
-                        'Duo system coming soon',
-                        'Verification required',
-                        'A player already has an ongoing match',
-                        'You are not in this match',
-                        'Match is not pending',
-                        'Match cannot be cancelled'
-                    ];
+                    const result = await rpc(
+                        functions[action],
+                        parameters,
+                        env
+                    );
 
-                    const message = result.data?.message;
+                    if (!result.ok) return matchError(result);
 
                     return json({
-                        error: allowedErrors.includes(message)
-                            ? message
-                            : 'Could not process match request'
-                    }, allowedErrors.includes(message) ? 409 : 502);
+                        success: true,
+                        status: result.data
+                    });
+                }
+
+                if (action === 'report-result') {
+                    if (!['win', 'loss'].includes(body.result)) {
+                        return json({
+                            error: 'Invalid result'
+                        }, 400);
+                    }
+
+                    const result = await rpc(
+                        'report_match_result',
+                        {
+                            ...parameters,
+                            p_result: body.result
+                        },
+                        env
+                    );
+
+                    if (!result.ok) return matchError(result);
+
+                    return json({
+                        success: true,
+                        status: result.data
+                    });
+                }
+
+                if (action === 'vote-cancellation') {
+                    if (typeof body.accepted !== 'boolean') {
+                        return json({
+                            error: 'Invalid cancellation vote'
+                        }, 400);
+                    }
+
+                    const result = await rpc(
+                        'vote_match_cancellation',
+                        {
+                            ...parameters,
+                            p_accepted: body.accepted
+                        },
+                        env
+                    );
+
+                    if (!result.ok) return matchError(result);
+
+                    return json({
+                        success: true,
+                        status: result.data
+                    });
+                }
+
+                if (action === 'send-message') {
+                    if (
+                        typeof body.message !== 'string' ||
+                        body.message.trim().length === 0 ||
+                        body.message.trim().length > 500
+                    ) {
+                        return json({
+                            error: 'Invalid message'
+                        }, 400);
+                    }
+
+                    const result = await rpc(
+                        'send_match_message',
+                        {
+                            ...parameters,
+                            p_message: body.message.trim()
+                        },
+                        env
+                    );
+
+                    if (!result.ok) return matchError(result);
+
+                    return json({
+                        success: true,
+                        messageId: result.data
+                    }, 201);
                 }
 
                 return json({
-                    success: true,
-                    status: result.data
-                });
+                    error: 'Not found'
+                }, 404);
 
             } catch {
                 return json({
@@ -566,8 +645,6 @@ export default {
                 }, 500);
             }
         }
-
-        // WEBSITE FILES
 
         return env.ASSETS.fetch(request);
     }
