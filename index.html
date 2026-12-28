@@ -68,14 +68,102 @@ footer {
     text-align: center;
     color: #666;
 }
+[hidden] {
+    display: none !important;
+}
+#accountActions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+}
 #epicMessage {
     font-size: 13px;
     color: #aaa;
     width: 100%;
     margin: 0;
 }
+#accountMenu {
+    position: relative;
+}
+#accountMenu summary {
+    list-style: none;
+    cursor: pointer;
+    background: #202024;
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 12px 18px;
+}
+#accountMenu summary::-webkit-details-marker {
+    display: none;
+}
+#accountName {
+    font-size: 15px;
+    font-weight: bold;
+}
+#accountStatus {
+    font-size: 11px;
+    margin-top: 5px;
+    color: #aaa;
+}
+.dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 200px;
+    background: #151518;
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 8px;
+    z-index: 100;
+}
+.dropdown button {
+    display: block;
+    width: 100%;
+    background: transparent;
+    text-align: left;
+    padding: 12px;
+}
+.dropdown button:hover {
+    background: #29292e;
+}
+.stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin: 25px 0;
+}
+.stat {
+    background: #202024;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 20px 10px;
+    text-align: center;
+}
+.stat strong {
+    display: block;
+    font-size: 26px;
+    margin-bottom: 8px;
+}
+.stat span {
+    font-size: 11px;
+    color: #aaa;
+}
+dialog {
+    background: #151518;
+    color: white;
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 30px;
+    width: 380px;
+    max-width: 90vw;
+}
+dialog::backdrop {
+    background: rgba(0,0,0,0.75);
+}
 button:disabled {
     cursor: default;
+    opacity: 0.6;
 }
 </style>
 </head>
@@ -87,21 +175,38 @@ button:disabled {
     <nav>
         <a href="#">Home</a>
         <a href="#matchmaking">Matchmaking</a>
-        <a href="#">Leaderboard</a>
+        <a href="#leaderboard">Leaderboard</a>
         <a href="#">Match History</a>
         <a href="#">Discord</a>
     </nav>
 
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button id="signInBtn">Sign In</button>
+    <div id="accountActions">
+        <button id="signInBtn" disabled>Sign In</button>
 
-        <button id="discordBtn" style="background:#5865F2;">
+        <button id="discordBtn"
+            style="background:#5865F2;" hidden>
             Connect Discord
         </button>
 
-        <button id="epicBtn" style="background:#303036;">
+        <button id="epicBtn"
+            style="background:#303036;" hidden>
             Verify Epic Games
         </button>
+
+        <details id="accountMenu" hidden>
+            <summary>
+                <div id="accountName">My Account</div>
+                <div id="accountStatus">Not verified</div>
+            </summary>
+
+            <div class="dropdown">
+                <button id="profileBtn">My Profile</button>
+                <button id="signOutBtn"
+                    style="color:#f87171;">
+                    Sign Out
+                </button>
+            </div>
+        </details>
 
         <p id="epicMessage" role="status"></p>
     </div>
@@ -109,7 +214,9 @@ button:disabled {
 
 <main>
     <h1>COMPETE. WIN. REPEAT.</h1>
-    <p class="subtitle">The home of competitive Fortnite Zero Build.</p>
+    <p class="subtitle">
+        The home of competitive Fortnite Zero Build.
+    </p>
 
     <section id="matchmaking">
         <h2>Find a match</h2>
@@ -126,7 +233,7 @@ button:disabled {
                     <option>Zero Build Piece Control</option>
                 </select>
 
-                <button>Find Match</button>
+                <button disabled>Find Match</button>
             </div>
 
             <div class="card">
@@ -140,12 +247,12 @@ button:disabled {
                     <option>Zero Build Piece Control</option>
                 </select>
 
-                <button>Find Match</button>
+                <button disabled>Find Match</button>
             </div>
         </div>
     </section>
 
-    <div class="card">
+    <div class="card" id="leaderboard">
         <h2>Leaderboard</h2>
         <p>Compete and climb the rankings.</p>
         <p>Coming soon.</p>
@@ -156,17 +263,19 @@ button:disabled {
     ZB ZONE — Competitive Zero Build
 </footer>
 
-<dialog id="authDialog" style="background:#151518;color:white;border:1px solid #333;border-radius:12px;padding:30px;width:340px;max-width:90vw;">
+<dialog id="authDialog">
 
     <h2>Welcome to ZB ZONE</h2>
 
     <form id="authForm">
         <input id="email" type="email"
             placeholder="Email" required
+            autocomplete="email"
             style="width:100%;padding:12px;margin-bottom:12px;">
 
         <input id="password" type="password"
             placeholder="Password" required minlength="8"
+            autocomplete="current-password"
             style="width:100%;padding:12px;margin-bottom:12px;">
 
         <button type="submit" style="width:100%;">
@@ -188,16 +297,118 @@ button:disabled {
 
 </dialog>
 
+<dialog id="profileDialog">
+
+    <h2 id="profileName">My Profile</h2>
+    <p id="profileStatus"></p>
+
+    <div class="stats">
+        <div class="stat">
+            <strong id="matchesStat">—</strong>
+            <span>MATCHES</span>
+        </div>
+
+        <div class="stat">
+            <strong id="winsStat">—</strong>
+            <span>WINS</span>
+        </div>
+
+        <div class="stat">
+            <strong id="lossesStat">—</strong>
+            <span>LOSSES</span>
+        </div>
+
+        <div class="stat">
+            <strong id="winRateStat">—</strong>
+            <span>WIN RATE</span>
+        </div>
+    </div>
+
+    <p id="profileMessage" role="status"></p>
+
+    <button id="closeProfileBtn" style="width:100%;">
+        Close
+    </button>
+
+</dialog>
+
 <script type="module">
 import './app.js';
 
 const dialog = document.getElementById('authDialog');
 const message = document.getElementById('authMessage');
 const form = document.getElementById('authForm');
+
 const signInButton = document.getElementById('signInBtn');
 const discordBtn = document.getElementById('discordBtn');
 const epicBtn = document.getElementById('epicBtn');
 const epicMessage = document.getElementById('epicMessage');
+
+const accountMenu = document.getElementById('accountMenu');
+const accountName = document.getElementById('accountName');
+const accountStatus = document.getElementById('accountStatus');
+
+const profileDialog = document.getElementById('profileDialog');
+
+let currentVerification = null;
+let busy = false;
+
+function setBusy(value) {
+    busy = value;
+
+    signInButton.disabled = value;
+    discordBtn.disabled = value;
+    epicBtn.disabled = value;
+
+    document.getElementById('signOutBtn').disabled = value;
+    document.getElementById('profileBtn').disabled = value;
+
+    form.querySelectorAll('button').forEach(button => {
+        button.disabled = value;
+    });
+}
+
+async function updateAccount() {
+    currentVerification = null;
+
+    signInButton.hidden = true;
+    discordBtn.hidden = true;
+    epicBtn.hidden = true;
+    accountMenu.hidden = true;
+    accountMenu.open = false;
+
+    const session = await window.ZB.getSession();
+
+    if (!session) {
+        signInButton.hidden = false;
+        return;
+    }
+
+    accountMenu.hidden = false;
+    accountName.textContent = 'My Account';
+    accountStatus.textContent = 'Not verified';
+    accountStatus.style.color = '#aaa';
+
+    const identity = await window.ZB.getDiscordIdentity();
+
+    if (!identity) {
+        discordBtn.hidden = false;
+        return;
+    }
+
+    const verification = await window.ZB.getVerification();
+
+    if (verification) {
+        currentVerification = verification;
+
+        accountName.textContent = verification.epic_name;
+        accountStatus.textContent = '✓ Verification saved';
+        accountStatus.style.color = '#22c55e';
+
+    } else {
+        epicBtn.hidden = false;
+    }
+}
 
 signInButton.onclick = () => {
     message.textContent = '';
@@ -215,30 +426,38 @@ function credentials() {
     ];
 }
 
-form.onsubmit = async (event) => {
+form.onsubmit = async event => {
     event.preventDefault();
+
+    if (busy) return;
+
+    setBusy(true);
 
     try {
         await window.ZB.signIn(...credentials());
 
         document.getElementById('password').value = '';
 
-        epicBtn.textContent = 'Verify Epic Games';
-        epicBtn.style.background = '#303036';
-        epicBtn.disabled = false;
         epicMessage.textContent = '';
-
         dialog.close();
 
-        await updateDiscordStatus();
+        await updateAccount();
 
     } catch (error) {
-        message.textContent = error.message;
+        if (dialog.open) {
+            message.textContent = error.message;
+        } else {
+            epicMessage.textContent = error.message;
+        }
+    } finally {
+        setBusy(false);
     }
 };
 
 document.getElementById('registerBtn').onclick = async () => {
-    if (!form.reportValidity()) return;
+    if (busy || !form.reportValidity()) return;
+
+    setBusy(true);
 
     try {
         await window.ZB.signUp(...credentials());
@@ -250,73 +469,156 @@ document.getElementById('registerBtn').onclick = async () => {
 
     } catch (error) {
         message.textContent = error.message;
+    } finally {
+        setBusy(false);
     }
 };
 
 discordBtn.onclick = async () => {
+    if (busy) return;
+
+    setBusy(true);
+
     try {
         await window.ZB.connectDiscord();
     } catch (error) {
-        alert(error.message);
+        epicMessage.textContent = error.message;
+    } finally {
+        setBusy(false);
     }
 };
 
-async function updateDiscordStatus() {
-    discordBtn.textContent = 'Connect Discord';
-    discordBtn.style.background = '#5865F2';
-    discordBtn.disabled = false;
-
-    try {
-        const identity = await window.ZB.getDiscordIdentity();
-
-        if (identity) {
-            discordBtn.textContent = 'Discord Connected';
-            discordBtn.style.background = '#16a34a';
-            discordBtn.disabled = true;
-        }
-
-    } catch {
-        // User is not signed in.
-    }
-}
-
 epicBtn.onclick = async () => {
-    epicBtn.disabled = true;
-    signInButton.disabled = true;
+    if (busy) return;
+
+    setBusy(true);
+
     epicBtn.textContent = 'Verifying...';
-    epicBtn.style.background = '#303036';
     epicMessage.textContent = '';
 
     try {
         const result = await window.ZB.verifyEpic();
 
         if (result.verified) {
-            epicBtn.textContent = 'Epic Verified';
-            epicBtn.style.background = '#16a34a';
+            await updateAccount();
 
-            epicMessage.textContent =
-                'Epic Games: ' + result.epicName;
+            epicMessage.textContent = currentVerification
+                ? 'Epic Games verification saved.'
+                : 'Verification could not be loaded.';
 
         } else {
-            epicBtn.textContent = 'Verify Epic Games';
-            epicBtn.style.background = '#991b1b';
-
             epicMessage.textContent =
                 result.message || 'Epic account not linked.';
         }
 
     } catch (error) {
-        epicBtn.textContent = 'Verify Epic Games';
-        epicBtn.style.background = '#991b1b';
         epicMessage.textContent = error.message;
 
     } finally {
-        epicBtn.disabled = false;
-        signInButton.disabled = false;
+        epicBtn.textContent = 'Verify Epic Games';
+        setBusy(false);
     }
 };
 
-updateDiscordStatus();
+document.getElementById('signOutBtn').onclick = async () => {
+    if (busy) return;
+
+    setBusy(true);
+
+    try {
+        await window.ZB.signOut();
+
+        currentVerification = null;
+        epicMessage.textContent = '';
+
+        if (profileDialog.open) {
+            profileDialog.close();
+        }
+
+        await updateAccount();
+
+    } catch (error) {
+        epicMessage.textContent = error.message;
+    } finally {
+        setBusy(false);
+    }
+};
+
+document.getElementById('profileBtn').onclick = async () => {
+    if (busy) return;
+
+    setBusy(true);
+
+    accountMenu.open = false;
+
+    const profileMessage =
+        document.getElementById('profileMessage');
+
+    profileMessage.textContent = '';
+
+    ['matchesStat', 'winsStat', 'lossesStat', 'winRateStat']
+        .forEach(id => {
+            document.getElementById(id).textContent = '—';
+        });
+
+    document.getElementById('profileName').textContent =
+        currentVerification?.epic_name || 'My Profile';
+
+    document.getElementById('profileStatus').textContent =
+        currentVerification
+            ? 'Epic verification saved'
+            : 'Not verified';
+
+    profileDialog.showModal();
+
+    try {
+        const profile = await window.ZB.getProfile();
+
+        if (!profile) {
+            profileMessage.textContent =
+                'Player statistics are not initialized yet.';
+            return;
+        }
+
+        const wins = profile.wins ?? 0;
+        const losses = profile.losses ?? 0;
+        const total = wins + losses;
+
+        document.getElementById('matchesStat').textContent =
+            total;
+
+        document.getElementById('winsStat').textContent =
+            wins;
+
+        document.getElementById('lossesStat').textContent =
+            losses;
+
+        document.getElementById('winRateStat').textContent =
+            total > 0
+                ? Math.round(wins / total * 100) + '%'
+                : '—';
+
+    } catch (error) {
+        profileMessage.textContent = error.message;
+    } finally {
+        setBusy(false);
+    }
+};
+
+document.getElementById('closeProfileBtn').onclick = () => {
+    profileDialog.close();
+};
+
+setBusy(true);
+
+try {
+    await updateAccount();
+} catch (error) {
+    epicMessage.textContent = error.message;
+    signInButton.hidden = false;
+} finally {
+    setBusy(false);
+}
 
 </script>
 </body>
