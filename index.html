@@ -2656,7 +2656,222 @@ try {
 
     setBusy(false);
 }
+// STAFF CHAT
 
+function markStaffMessage(card, role) {
+    if (!['owner', 'admin'].includes(role)) return;
+
+    const author = card.querySelector('.chat-author');
+    if (!author) return;
+
+    const badge = node('span', role.toUpperCase());
+
+    badge.style.cssText =
+        'display:inline-block;background:#5b4115;color:#ffdc88;' +
+        'padding:3px 7px;border-radius:4px;margin-right:8px;font-weight:bold';
+
+    author.prepend(badge);
+
+    card.style.border = '1px solid #8b662b';
+}
+
+const originalRenderChat = renderChat;
+
+renderChat = function () {
+    originalRenderChat();
+
+    const cards = el('chatMessages')
+        .querySelectorAll('.chat-message');
+
+    chatMessages.forEach((message, index) => {
+        if (cards[index]) {
+            markStaffMessage(cards[index], message.staff_role);
+        }
+    });
+};
+
+const staffComposer = node('form');
+
+staffComposer.style.cssText =
+    'display:flex;gap:10px;align-items:center;margin-top:12px';
+
+const staffInput = document.createElement('input');
+
+staffInput.placeholder = 'Write as administrator...';
+staffInput.setAttribute('aria-label', 'Staff chat message');
+staffInput.maxLength = 500;
+staffInput.autocomplete = 'off';
+staffInput.required = true;
+staffInput.style.cssText = 'flex:1;min-width:0;margin:0';
+
+const staffSend = node('button', 'SEND');
+staffSend.type = 'submit';
+
+staffComposer.append(staffInput, staffSend);
+staffComposer.hidden = true;
+
+el('staffResolve').before(staffComposer);
+
+const originalClearAdminDetail = clearAdminDetail;
+
+clearAdminDetail = function () {
+    originalClearAdminDetail();
+
+    staffComposer.hidden = true;
+    staffInput.value = '';
+};
+
+const originalOpenAdminMatch = openAdminMatch;
+
+openAdminMatch = function (match) {
+    if (adminResolving) return;
+
+    originalOpenAdminMatch(match);
+
+    staffComposer.hidden =
+        !staffRole ||
+        !match.started_at ||
+        !['active', 'disputed'].includes(match.status);
+};
+
+loadAdminChat = async function () {
+
+    if (!staffRole || !adminDialog.open || !adminSelected) return;
+
+    const match = adminSelected;
+    const version = ++adminChatVersion;
+    const list = el('staffChat');
+
+    list.replaceChildren();
+
+    el('staffNewer').disabled = true;
+    el('staffOlder').disabled = true;
+    el('staffChatRefresh').disabled = !match.started_at;
+
+    if (!match.started_at) {
+        list.append(
+            node('p', 'Match has not started.', 'matchmeta')
+        );
+        return;
+    }
+
+    list.append(
+        node('p', 'Loading chat...', 'matchmeta')
+    );
+
+    try {
+        const messages = await ZB.adminGetMatchMessages(
+            match.id,
+            adminChatOffset
+        );
+
+        if (
+            version !== adminChatVersion ||
+            !adminDialog.open ||
+            adminSelected?.id !== match.id
+        ) return;
+
+        list.replaceChildren();
+
+        if (!messages.length) {
+            list.append(
+                node('p', 'No messages.', 'matchmeta')
+            );
+        }
+
+        for (const message of messages) {
+            const card = node('div', '', 'chat-message');
+
+            card.append(
+                node(
+                    'div',
+                    message.sender_name + ' · ' +
+                    new Date(message.created_at).toLocaleString(),
+                    'chat-author'
+                ),
+                node('div', message.message, 'chat-text')
+            );
+
+            markStaffMessage(card, message.staff_role);
+            list.append(card);
+        }
+
+        el('staffNewer').disabled = adminChatOffset === 0;
+        el('staffOlder').disabled = messages.length < 100;
+        list.scrollTop = list.scrollHeight;
+
+    } catch (error) {
+        if (version === adminChatVersion) {
+            list.replaceChildren();
+
+            adminErrorMessage(
+                error,
+                'staffDetailStatus'
+            );
+        }
+    }
+};
+
+let staffSending = false;
+
+staffComposer.onsubmit = async event => {
+    event.preventDefault();
+
+    if (
+        staffSending ||
+        !staffRole ||
+        !adminDialog.open ||
+        !adminSelected ||
+        staffComposer.hidden ||
+        !['active', 'disputed'].includes(adminSelected.status)
+    ) return;
+
+    const text = staffInput.value.trim();
+
+    if (!text || text.length > 500) return;
+
+    const matchId = adminSelected.id;
+    const version = adminSessionVersion;
+
+    staffSending = true;
+    staffSend.disabled = true;
+    staffInput.disabled = true;
+
+    try {
+        await ZB.adminSendMatchMessage(
+            matchId,
+            text
+        );
+
+        if (
+            version !== adminSessionVersion ||
+            !adminDialog.open ||
+            adminSelected?.id !== matchId
+        ) return;
+
+        staffInput.value = '';
+        adminChatOffset = 0;
+        el('staffDetailStatus').textContent = '';
+
+        await loadAdminChat();
+
+    } catch (error) {
+        if (
+            version === adminSessionVersion &&
+            adminDialog.open &&
+            adminSelected?.id === matchId
+        ) {
+            adminErrorMessage(
+                error,
+                'staffDetailStatus'
+            );
+        }
+    } finally {
+        staffSending = false;
+        staffSend.disabled = false;
+        staffInput.disabled = false;
+    }
+};
 </script>
 
 </body>
