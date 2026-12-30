@@ -559,3 +559,44 @@ window.ZB.signInWithDiscord = async function () {
         return match;
     };
 }
+// ZB ZONE - TOURNAMENT SYSTEM
+
+window.ZB.listTournaments = async function (includePast = false) {
+
+    const { data, error } = await db.rpc(
+        'list_zb_tournaments',
+        {
+            p_include_past: includePast
+        }
+    );
+
+    if (error) throw error;
+
+    return data || [];
+};
+
+window.ZB.manageTournament = async function (
+    action,
+    {
+        id = null,
+        title = null,
+        startsUk = null,
+        prizes = ''
+    } = {}
+) {
+
+    const { data, error } = await db.rpc(
+        'manage_zb_tournament',
+        {
+            p_action: action,
+            p_id: id,
+            p_title: title,
+            p_starts_uk: startsUk,
+            p_prizes: prizes
+        }
+    );
+
+    if (error) throw error;
+
+    return data;
+};
