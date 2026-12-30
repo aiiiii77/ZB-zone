@@ -4302,6 +4302,121 @@ manageBansDialog.addEventListener('close', () => {
         loginForm.insertBefore(discordButton, cancelButton);
     }
 }
+    // ZB ZONE - UPCOMING TOURNAMENTS
+
+const tournamentSection = el('tournaments');
+
+const tournamentList = node('div', '', 'matchlist');
+
+tournamentList.style.margin = '24px 0';
+
+if (tournamentSection) {
+    tournamentSection.style.marginTop = '40px';
+
+    tournamentSection.querySelector('h2')
+        .after(tournamentList);
+}
+
+const tournamentDateFormatter = new Intl.DateTimeFormat(
+    'en-GB',
+    {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone: 'Europe/London'
+    }
+);
+
+async function refreshZBTournaments() {
+
+    if (!tournamentSection) return;
+
+    try {
+
+        const tournaments = await ZB.listTournaments();
+
+        tournamentList.replaceChildren();
+
+        if (!tournaments.length) {
+            tournamentList.append(
+                node('div', 'No upcoming tournaments.', 'matchrow')
+            );
+            return;
+        }
+
+        for (const tournament of tournaments) {
+
+            const card = node('article', '', 'matchrow');
+
+            card.style.borderColor = '#655334';
+
+            const title = node('h3', tournament.title);
+            title.style.color = '#d4af37';
+
+            const date = node(
+                'p',
+                tournamentDateFormatter.format(
+                    new Date(tournament.starts_at)
+                ) + ' UK TIME',
+                'matchmeta'
+            );
+
+            card.append(title, date);
+
+            if (tournament.prizes) {
+
+                const prizes = node(
+                    'div',
+                    tournament.prizes
+                );
+
+                prizes.style.cssText =
+                    'white-space:pre-wrap;line-height:1.9;';
+
+                card.append(
+                    node('h3', 'PRIZES'),
+                    prizes
+                );
+            }
+
+            const info = node(
+                'p',
+                'Free entry. Registration and tournament details on Discord.',
+                'matchmeta'
+            );
+
+            const link = node(
+                'a',
+                'REGISTER ON DISCORD'
+            );
+
+            link.href = 'https://discord.gg/cf8qq9nKHN';
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+
+            link.style.cssText =
+                'display:block;text-align:center;background:#d4af37;color:#111;padding:13px;border-radius:8px;font-size:13px;font-weight:800;text-decoration:none;margin-top:18px;';
+
+            card.append(info, link);
+
+            tournamentList.append(card);
+        }
+
+    } catch (error) {
+
+        tournamentList.replaceChildren(
+            node('p', 'Could not load tournaments.', 'matchmeta')
+        );
+    }
+}
+
+refreshZBTournaments();
+
+document.querySelector('nav a[href="#tournaments"]')
+    ?.addEventListener('click', refreshZBTournaments);
 </script>
 
 </body>
