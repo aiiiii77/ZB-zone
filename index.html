@@ -4642,7 +4642,7 @@ async function loadAdminTournaments() {
             tournamentAdminDialog.open
         ) {
             container.textContent =
-                'Could not load tournaments.';
+                'Could not load tournaments: ' + error.message;
         }
     }
 }
