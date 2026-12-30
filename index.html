@@ -4417,6 +4417,342 @@ refreshZBTournaments();
 
 document.querySelector('nav a[href="#tournaments"]')
     ?.addEventListener('click', refreshZBTournaments);
+    // ZB ZONE - ADMIN TOURNAMENT MANAGEMENT
+
+const manageTournamentsBtn = node(
+    'button',
+    'MANAGE TOURNAMENTS',
+    'secondary'
+);
+
+manageTournamentsBtn.type = 'button';
+
+el('staffClose').before(manageTournamentsBtn);
+
+const tournamentAdminDialog =
+    document.createElement('dialog');
+
+tournamentAdminDialog.style.cssText =
+    'width:min(650px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box;';
+
+tournamentAdminDialog.innerHTML = `
+    <div class="section-heading" style="margin-top:0">
+        <h2>MANAGE TOURNAMENTS</h2>
+
+        <button id="zbTournamentClose" class="secondary">
+            Close
+        </button>
+    </div>
+
+    <form id="zbTournamentForm">
+
+        <label class="field-label" for="zbTournamentTitle">
+            Tournament name
+        </label>
+
+        <input id="zbTournamentTitle"
+            placeholder="1V1 ZB Realistic"
+            maxlength="100" required>
+
+        <label class="field-label" for="zbTournamentDate">
+            Date and time (UK)
+        </label>
+
+        <input id="zbTournamentDate"
+            type="datetime-local" required>
+
+        <label class="field-label" for="zbTournamentPrizes">
+            Prizes
+        </label>
+
+        <textarea id="zbTournamentPrizes"
+            rows="4"
+            maxlength="1500"
+            placeholder="1st Place — €5"
+            style="width:100%;padding:12px;border-radius:8px;box-sizing:border-box;resize:vertical;">
+        </textarea>
+
+        <button id="zbTournamentSave"
+            type="submit"
+            class="full">
+            PUBLISH TOURNAMENT
+        </button>
+
+        <button id="zbTournamentReset"
+            type="button"
+            class="secondary full">
+            NEW TOURNAMENT
+        </button>
+
+    </form>
+
+    <p id="zbTournamentStatus" role="status"></p>
+
+    <h3>PUBLISHED TOURNAMENTS</h3>
+
+    <div id="zbTournamentAdminList"></div>
+`;
+
+document.body.append(tournamentAdminDialog);
+
+let editingTournamentId = null;
+let zbTournamentBusy = false;
+let zbTournamentListVersion = 0;
+
+function resetTournamentForm() {
+
+    editingTournamentId = null;
+
+    el('zbTournamentForm').reset();
+
+    el('zbTournamentPrizes').value = '';
+
+    el('zbTournamentSave').textContent =
+        'PUBLISH TOURNAMENT';
+}
+
+function editZBTournament(tournament) {
+
+    editingTournamentId = tournament.id;
+
+    el('zbTournamentTitle').value =
+        tournament.title;
+
+    el('zbTournamentPrizes').value =
+        tournament.prizes || '';
+
+    const parts = Object.fromEntries(
+        tournamentDateFormatter.formatToParts(
+            new Date(tournament.starts_at)
+        ).map(part => [part.type, part.value])
+    );
+
+    const day = parts.day.padStart(2, '0');
+
+    const month = String(
+        new Intl.DateTimeFormat('en-GB', {
+            month: '2-digit',
+            timeZone: 'Europe/London'
+        }).format(new Date(tournament.starts_at))
+    );
+
+    el('zbTournamentDate').value =
+        `${parts.year}-${month}-${day}T${parts.hour}:${parts.minute}`;
+
+    el('zbTournamentSave').textContent =
+        'SAVE CHANGES';
+
+    el('zbTournamentTitle').focus();
+}
+
+async function loadAdminTournaments() {
+
+    const version = ++zbTournamentListVersion;
+
+    const container = el('zbTournamentAdminList');
+
+    try {
+
+        const tournaments =
+            await ZB.listTournaments(true);
+
+        if (
+            version !== zbTournamentListVersion ||
+            !tournamentAdminDialog.open
+        ) return;
+
+        container.replaceChildren();
+
+        if (!tournaments.length) {
+
+            container.append(
+                node('p', 'No tournaments published.')
+            );
+
+            return;
+        }
+
+        for (const tournament of tournaments) {
+
+            const card = node('div', '', 'notice');
+
+            const title = node('h3', tournament.title);
+
+            title.style.color = '#d4af37';
+
+            const date = node(
+                'p',
+                tournamentDateFormatter.format(
+                    new Date(tournament.starts_at)
+                ) + ' UK TIME',
+                'matchmeta'
+            );
+
+            const prizes = node(
+                'p',
+                tournament.prizes || 'No prizes specified.'
+            );
+
+            prizes.style.whiteSpace = 'pre-wrap';
+
+            const editBtn = node(
+                'button', 'EDIT', 'secondary'
+            );
+
+            const deleteBtn = node(
+                'button', 'DELETE', 'red'
+            );
+
+            editBtn.type = 'button';
+            deleteBtn.type = 'button';
+
+            editBtn.onclick = () => {
+
+                if (zbTournamentBusy) return;
+
+                editZBTournament(tournament);
+            };
+
+            deleteBtn.onclick = async () => {
+
+                if (zbTournamentBusy) return;
+
+                if (!confirm('Delete this tournament?')) return;
+
+                await runZBTournamentAction('delete', {
+                    id: tournament.id
+                });
+            };
+
+            const buttons = node(
+                'div', '', 'current-buttons'
+            );
+
+            buttons.append(editBtn, deleteBtn);
+
+            card.append(title, date, prizes, buttons);
+
+            container.append(card);
+        }
+
+    } catch (error) {
+
+        if (
+            version === zbTournamentListVersion &&
+            tournamentAdminDialog.open
+        ) {
+            container.textContent =
+                'Could not load tournaments.';
+        }
+    }
+}
+
+async function runZBTournamentAction(action, params) {
+
+    if (zbTournamentBusy) return;
+
+    zbTournamentBusy = true;
+
+    el('zbTournamentSave').disabled = true;
+    el('zbTournamentClose').disabled = true;
+
+    try {
+
+        await ZB.manageTournament(action, params);
+
+        resetTournamentForm();
+
+        el('zbTournamentStatus').textContent =
+            action === 'delete'
+                ? 'Tournament deleted.'
+                : 'Tournament saved successfully.';
+
+        await refreshZBTournaments();
+        await loadAdminTournaments();
+
+    } catch (error) {
+
+        el('zbTournamentStatus').textContent =
+            error.message || 'Could not save tournament.';
+
+    } finally {
+
+        zbTournamentBusy = false;
+
+        el('zbTournamentSave').disabled = false;
+        el('zbTournamentClose').disabled = false;
+    }
+}
+
+el('zbTournamentForm').onsubmit = async event => {
+
+    event.preventDefault();
+
+    await runZBTournamentAction(
+        editingTournamentId ? 'update' : 'create',
+        {
+            id: editingTournamentId,
+            title: el('zbTournamentTitle').value.trim(),
+            startsUk: el('zbTournamentDate').value,
+            prizes: el('zbTournamentPrizes').value.trim()
+        }
+    );
+};
+
+el('zbTournamentReset').onclick = () => {
+
+    if (!zbTournamentBusy) resetTournamentForm();
+};
+
+manageTournamentsBtn.onclick = async () => {
+
+    if (
+        zbTournamentBusy ||
+        !await checkStaffRole() ||
+        !adminDialog.open
+    ) return;
+
+    if (tournamentAdminDialog.open) return;
+
+    resetTournamentForm();
+
+    el('zbTournamentStatus').textContent = '';
+
+    tournamentAdminDialog.showModal();
+
+    await loadAdminTournaments();
+};
+
+el('zbTournamentClose').onclick = () => {
+
+    if (!zbTournamentBusy) tournamentAdminDialog.close();
+};
+
+tournamentAdminDialog.addEventListener('cancel', event => {
+
+    if (zbTournamentBusy) event.preventDefault();
+});
+
+tournamentAdminDialog.addEventListener('close', () => {
+
+    zbTournamentListVersion++;
+
+    resetTournamentForm();
+
+    el('zbTournamentAdminList').replaceChildren();
+});
+
+const previousTournamentRemoveAdminAccess =
+    removeAdminAccess;
+
+removeAdminAccess = function () {
+
+    previousTournamentRemoveAdminAccess();
+
+    if (tournamentAdminDialog.open) {
+        tournamentAdminDialog.close();
+    }
+};
 </script>
 
 </body>
