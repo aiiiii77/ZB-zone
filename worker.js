@@ -949,13 +949,13 @@ export default {
 
                     const formats = ['1V1'];
 
-                    const modes = [
-                        'Zero Build Realistic',
-                        'Zero Build H8',
-                        'Zero Build Rapid',
-                        'Zero Build Piece Control'
-                    ];
-
+                   const modes = [
+    'Zero Build Realistic',
+    'Zero Build H8',
+    'Zero Build Rapid',
+    'Zero Build Piece Control',
+    'Pillars'
+];
                     const title = body.title ?? '';
 
                     if (
